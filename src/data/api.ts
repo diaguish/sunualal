@@ -27,6 +27,19 @@ export const getProperty = (id: ID): Promise<Property | undefined> => delay(db.p
 export const listUnits = (propertyId?: ID): Promise<Unit[]> =>
   delay(propertyId ? db.units.filter((u) => u.propertyId === propertyId) : db.units);
 
+export async function createUnit(input: Omit<Unit, 'id'>): Promise<Unit> {
+  const unit: Unit = { ...input, id: newId('u') };
+  db.units.push(unit);
+  return delay(unit);
+}
+
+/** Modifie un lot : son nom, son étage, ses pièces ou son loyer de référence. */
+export async function updateUnit(id: ID, changes: Partial<Omit<Unit, 'id' | 'propertyId'>>): Promise<Unit | undefined> {
+  const unit = db.units.find((u) => u.id === id);
+  if (unit) Object.assign(unit, changes);
+  return delay(unit);
+}
+
 export const listTenants = (): Promise<Tenant[]> => delay(db.tenants);
 export const getTenant = (id: ID): Promise<Tenant | undefined> => delay(db.tenants.find((t) => t.id === id));
 
