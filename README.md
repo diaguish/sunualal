@@ -129,9 +129,22 @@ Les identifiants provisoires sont `sn.keurclair.app` (iOS et Android, dans `app.
 
 ---
 
-## 6. Ce qui reste à décider ensemble
+## 6. Données : fictives ou Supabase
 
-- **Backend** : Django (que vous connaissez) ou Supabase / Firebase. Seul `src/data/api.ts` sera concerné.
+Par défaut, l'app tourne sur des **données fictives en mémoire** (`src/data/mock.ts`) : rien à configurer,
+mais tout est perdu au rechargement.
+
+Le backend retenu est **Supabase** (base Postgres). Il se branche uniquement dans `src/data/` :
+
+- `src/data/source.ts` — l'interrupteur `DATA_SOURCE` (`mock` ou `supabase`) ;
+- `src/data/supabase.ts` — le client Supabase (guide : https://docs.expo.dev/guides/using-supabase/).
+
+Pour l'activer : copiez `.env.example` en `.env.local`, mettez `EXPO_PUBLIC_DATA_SOURCE=supabase` et
+l'URL + la clé *publishable* du projet, puis relancez `npx expo start`. Ces deux valeurs sont publiques ;
+ce sont les règles RLS de chaque table qui protègent les données. Jamais de mot de passe ni de clé secrète dans l'app.
+
+## 7. Ce qui reste à décider ensemble
+
 - **Connexion** : numéro de téléphone + code SMS ? e-mail ?
 - **Envoi des relances** : WhatsApp, SMS ?
 - **Paiements Wave / Orange Money** : saisie manuelle d'abord, intégration des API ensuite ?
