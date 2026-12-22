@@ -9,6 +9,8 @@ interface FormFieldProps {
   placeholder: string;
   keyboardType?: KeyboardTypeOptions;
   autoCapitalize?: 'none' | 'words' | 'sentences';
+  /** Masque la saisie (mot de passe). */
+  secureTextEntry?: boolean;
   error?: string;
 }
 
