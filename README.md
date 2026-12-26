@@ -52,7 +52,7 @@ src/
 │   │   ├── immeubles.tsx     Immeubles
 │   │   ├── locataires.tsx    Locataires
 │   │   ├── argent/           Argent + sous-onglets (paiements, reliquats, quittances, mobile-money)
-│   │   └── espace/           Mon espace (relances, automatisations, travaux, documents, paramètres)
+│   │   └── espace/           Mon espace (relances, dépenses, documents, paramètres)
 │   ├── ajouter-bien/       modale « Ajouter un bien » (type → formulaire)
 │   ├── paiement/           modale « Encaisser » (saisie → paiement enregistré)
 │   └── notifications.tsx   modale Notifications
@@ -91,8 +91,8 @@ Les autres écrans affichent pour l'instant une carte « À implémenter » avec
 
 | | **Personne A — Patrimoine** | **Personne B — Argent** |
 |---|---|---|
-| Écrans | Accueil · Immeubles · Locataires · Ajouter un bien · Travaux et dépenses · Documents | Argent (Paiements, Reliquats, Quittances, Mobile Money) · Saisir un paiement · Paiement enregistré · Relances · Automatisations · Notifications |
-| Dossiers | `src/app/(tabs)/index.tsx`, `immeubles.tsx`, `locataires.tsx`, `src/app/ajouter-bien/`, `espace/travaux.tsx`, `espace/documents.tsx`, `src/features/patrimoine/` | `src/app/(tabs)/argent/`, `src/app/paiement/`, `espace/relances.tsx`, `espace/automatisations/`, `notifications.tsx`, `src/features/argent/` |
+| Écrans | Accueil · Immeubles · Locataires · Ajouter un bien · Dépenses · Documents | Argent (Paiements, Reliquats, Quittances, Mobile Money) · Saisir un paiement · Paiement enregistré · Relances · Notifications |
+| Dossiers | `src/app/(tabs)/index.tsx`, `immeubles.tsx`, `locataires.tsx`, `src/app/ajouter-bien/`, `espace/depenses.tsx`, `espace/documents.tsx`, `src/features/patrimoine/` | `src/app/(tabs)/argent/`, `src/app/paiement/`, `espace/relances.tsx`, `notifications.tsx`, `src/features/argent/` |
 
 **Zone commune** (à modifier seulement après en avoir parlé à deux, dans une PR dédiée) :
 `src/theme/`, `src/components/ui/`, `src/types/`, `src/domain/`, `src/data/`, les fichiers `_layout.tsx`, `package.json`, `app.json`.

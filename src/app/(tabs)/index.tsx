@@ -84,7 +84,7 @@ export default function AccueilScreen() {
             <QuickAction label="Encaisser" icon="add" href="/paiement/nouveau" highlighted />
             <QuickAction label="Relancer" icon="arrow-redo-outline" href="/espace/relances" count={data?.lateCount} />
             <QuickAction label="Vérifier" icon="checkmark" href="/argent" count={data?.toVerifyCount} />
-            <QuickAction label="Dépense" icon="cash-outline" href="/espace/travaux" />
+            <QuickAction label="Dépense" icon="cash-outline" href="/espace/depenses" />
           </View>
 
           <SectionHeader title="Mes immeubles" actionLabel="Tout voir" onAction={() => router.push('/immeubles')} />
