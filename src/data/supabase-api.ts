@@ -1,5 +1,6 @@
 import type { ID, Intervention, Lease, Payment, Property, Receipt, Tenant, Unit, Expense } from '@/types/models';
 
+import { AccountError } from './account-error';
 import { getSupabase } from './supabase';
 
 /**
@@ -42,28 +43,117 @@ const COLUMNS = {
     'id, propertyId:property_id, unitId:unit_id, label, reportedByTenantId:reported_by_tenant_id, reportedAt:reported_at, estimatedCost:estimated_cost, status',
 } as const;
 
-// ——— Connexion ———
+// ——— Comptes ———
+// Les e-mails de confirmation et de réinitialisation doivent contenir le code `{{ .Token }}` :
+// voir « Comptes » dans `supabase/README.md`.
+
+const ACCOUNT_MESSAGES: Record<string, string> = {
+  invalid_credentials: 'E-mail ou mot de passe incorrect.',
+  email_not_confirmed: "Votre adresse e-mail n'est pas encore confirmée.",
+  user_already_exists: 'Un compte existe déjà avec cette adresse. Connectez-vous.',
+  email_exists: 'Un compte existe déjà avec cette adresse. Connectez-vous.',
+  email_address_invalid: "Cette adresse e-mail n'est pas valable.",
+  email_address_not_authorized: "L'envoi d'e-mails n'est pas encore ouvert à cette adresse.",
+  weak_password: 'Mot de passe trop simple. Choisissez-en un plus long, avec des lettres et des chiffres.',
+  same_password: "Choisissez un mot de passe différent de l'ancien.",
+  otp_expired: 'Code incorrect ou expiré. Demandez-en un nouveau.',
+  over_email_send_rate_limit: "Trop d'e-mails envoyés. Attendez un peu avant de réessayer.",
+  over_request_rate_limit: 'Trop de tentatives. Attendez quelques minutes.',
+  signup_disabled: "L'inscription est fermée pour le moment.",
+};
+
+/** Arrête l'appel si Supabase refuse, avec un message en français. */
+function checkAccount(error: { code?: string; name: string } | null) {
+  if (!error) return;
+  if (error.name === 'AuthRetryableFetchError') {
+    throw new AccountError('Connexion au serveur impossible. Vérifiez votre réseau et réessayez.');
+  }
+  const message = ACCOUNT_MESSAGES[error.code ?? ''] ?? "L'opération n'a pas abouti. Réessayez.";
+  throw new AccountError(message, error.code === 'email_not_confirmed' ? 'email_non_confirme' : 'autre');
+}
+
+/**
+ * Adresse dont le code de réinitialisation est accepté, mais pas encore le nouveau mot de passe.
+ * Supabase ouvre la session dès le code : tant que ceci est rempli, l'app reste « non connectée »,
+ * pour ne pas s'ouvrir avant que le mot de passe soit changé.
+ */
+let recovering: string | undefined;
+const signInListeners = new Set<(signedIn: boolean) => void>();
+
+/** Abandonne une réinitialisation restée en route, et la session qu'elle avait ouverte. */
+async function dropRecovery() {
+  if (!recovering) return;
+  await db().auth.signOut({ scope: 'local' });
+  recovering = undefined;
+}
 
 export async function isSignedIn(): Promise<boolean> {
   const { data } = await db().auth.getSession();
-  return !!data.session;
+  return !!data.session && !recovering;
 }
 
 /** Prévient à chaque connexion ou déconnexion ; renvoie de quoi arrêter l'écoute. */
 export function onSignInChange(listener: (signedIn: boolean) => void): () => void {
-  const { data } = db().auth.onAuthStateChange((_event, session) => listener(!!session));
-  return () => data.subscription.unsubscribe();
+  signInListeners.add(listener);
+  const { data } = db().auth.onAuthStateChange((_event, session) => listener(!!session && !recovering));
+  return () => {
+    signInListeners.delete(listener);
+    data.subscription.unsubscribe();
+  };
 }
 
 export async function signIn(email: string, password: string): Promise<void> {
+  await dropRecovery();
   const { error } = await db().auth.signInWithPassword({ email: email.trim(), password });
-  if (error) {
-    throw new Error(error.code === 'invalid_credentials' ? 'E-mail ou mot de passe incorrect.' : `Connexion impossible : ${error.message}`);
-  }
+  checkAccount(error);
 }
 
+/** Déconnecte ce téléphone seulement, même sans réseau. */
 export async function signOut(): Promise<void> {
-  await db().auth.signOut();
+  await db().auth.signOut({ scope: 'local' });
+}
+
+/** Crée un compte. `needsCode` : il reste à saisir le code reçu par e-mail ; sinon on est déjà connecté. */
+export async function signUp(email: string, password: string): Promise<{ needsCode: boolean }> {
+  await dropRecovery();
+  const { data, error } = await db().auth.signUp({ email: email.trim(), password });
+  checkAccount(error);
+  return { needsCode: !data.session };
+}
+
+/** Confirme l'adresse avec le code reçu par e-mail, puis connecte. */
+export async function confirmSignUp(email: string, code: string): Promise<void> {
+  const { error } = await db().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
+  checkAccount(error);
+}
+
+export async function resendSignUpCode(email: string): Promise<void> {
+  const { error } = await db().auth.resend({ type: 'signup', email: email.trim() });
+  checkAccount(error);
+}
+
+/** Envoie par e-mail un code pour changer de mot de passe. Ne dit pas si le compte existe. */
+export async function requestPasswordReset(email: string): Promise<void> {
+  await dropRecovery();
+  const { error } = await db().auth.resetPasswordForEmail(email.trim());
+  checkAccount(error);
+}
+
+/** Change le mot de passe avec le code reçu par e-mail, puis connecte. */
+export async function resetPassword(email: string, code: string, password: string): Promise<void> {
+  const address = email.trim();
+  // Le code ne sert qu'une fois : si seul le mot de passe a été refusé, on ne le revérifie pas.
+  if (recovering !== address) {
+    await dropRecovery();
+    recovering = address;
+    const { error } = await db().auth.verifyOtp({ email: address, token: code.trim(), type: 'recovery' });
+    if (error) recovering = undefined;
+    checkAccount(error);
+  }
+  const { error } = await db().auth.updateUser({ password });
+  checkAccount(error);
+  recovering = undefined;
+  signInListeners.forEach((listener) => listener(true));
 }
 
 // ——— Contexte : la vraie date du jour ———

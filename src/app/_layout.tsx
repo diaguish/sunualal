@@ -9,8 +9,8 @@ import { colors } from '@/theme';
  * Navigation racine.
  * - (tabs) : les 4 onglets + Mon espace
  * - ajouter-bien, paiement, notifications : écrans qui s'ouvrent par-dessus (modales)
- * - connexion : seul écran accessible tant que le propriétaire n'est pas connecté
- *   (avec les données fictives, on est toujours connecté : il n'apparaît jamais)
+ * - connexion, inscription, mot-de-passe-oublie : seuls écrans accessibles sans être connecté
+ *   (avec les données fictives, on est connecté au démarrage : ils apparaissent après une déconnexion)
  */
 export default function RootLayout() {
   const signedIn = useSignedIn();
@@ -42,6 +42,8 @@ export default function RootLayout() {
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="connexion" />
+          <Stack.Screen name="inscription" />
+          <Stack.Screen name="mot-de-passe-oublie" />
         </Stack.Protected>
       </Stack>
     </>
