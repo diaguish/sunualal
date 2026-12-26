@@ -1,5 +1,5 @@
 import { allocateOldestFirst, outstandingMonths, trackedPeriods } from '@/domain/rent';
-import type { ID, Intervention, Lease, Payment, Property, Receipt, Tenant, Unit, Expense } from '@/types/models';
+import type { ID, Lease, Payment, Property, Receipt, Tenant, Unit, Expense } from '@/types/models';
 
 import * as db from './mock';
 
@@ -70,17 +70,6 @@ export async function createExpense(input: Omit<Expense, 'id'>): Promise<Expense
   const expense: Expense = { ...input, id: newId('e') };
   db.expenses.push(expense);
   return delay(expense);
-}
-
-// ——— Travaux : interventions ———
-
-export const listInterventions = (): Promise<Intervention[]> => delay(db.interventions);
-
-/** Marque une intervention comme terminée. */
-export async function completeIntervention(id: ID): Promise<Intervention | undefined> {
-  const intervention = db.interventions.find((i) => i.id === id);
-  if (intervention) intervention.status = 'termine';
-  return delay(intervention);
 }
 
 /**

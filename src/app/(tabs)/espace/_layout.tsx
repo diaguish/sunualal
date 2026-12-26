@@ -15,9 +15,7 @@ export default function EspaceLayout() {
       }}>
       <Stack.Screen name="index" options={{ title: 'Mon espace' }} />
       <Stack.Screen name="relances" options={{ title: 'Relances' }} />
-      <Stack.Screen name="automatisations/index" options={{ title: 'Automatisations' }} />
-      <Stack.Screen name="automatisations/reglages" options={{ title: 'Réglages' }} />
-      <Stack.Screen name="travaux" options={{ title: 'Travaux et dépenses' }} />
+      <Stack.Screen name="depenses" options={{ title: 'Dépenses' }} />
       <Stack.Screen name="documents" options={{ title: 'Documents' }} />
       <Stack.Screen name="parametres" options={{ title: 'Paramètres' }} />
     </Stack>

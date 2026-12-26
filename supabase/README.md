@@ -4,7 +4,7 @@ Zone commune : toute modification de ce dossier passe par une PR dédiée, relue
 
 | Fichier | Rôle |
 |---|---|
-| `migrations/20261222000000_schema_initial.sql` | Les 8 tables (une par type de `src/types/models.ts`), leurs contraintes et la sécurité (RLS). |
+| `migrations/20261222000000_schema_initial.sql` | Les 8 tables (une par type de `src/types/models.ts`), leurs contraintes et la sécurité (RLS). La table `interventions` est gardée, mais l'app ne l'utilise plus. |
 | `migrations/20261222000001_index_cles_etrangeres.sql` | Correction : index des clés étrangères dans le bon ordre de colonnes. |
 | `seed.sql` | Le jeu de départ : les données fictives de la maquette, généré depuis `src/data/mock.ts`. |
 
