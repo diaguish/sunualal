@@ -1,67 +1,61 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 
-import { Button, Screen } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { APP_NAME } from '@/constants/app';
 import * as api from '@/data/api';
+import { AccountScreen } from '@/features/comptes/AccountScreen';
+import { LinkButton } from '@/features/comptes/LinkButton';
+import { useAccountForm } from '@/features/comptes/use-account-form';
 import { FormField } from '@/features/patrimoine/FormField';
-import { colors, spacing, typography } from '@/theme';
 
 /**
- * Connexion du propriétaire, en attendant de choisir entre SMS et e-mail.
- * N'apparaît qu'avec la base Supabase (`EXPO_PUBLIC_DATA_SOURCE=supabase`) :
- * le compte se crée dans le tableau de bord Supabase (Authentication → Users).
- * Une fois connecté, `_layout.tsx` ouvre l'app tout seul.
+ * Connexion du propriétaire. Une fois connecté, `_layout.tsx` ouvre l'app tout seul.
+ * Avec les données fictives, n'apparaît qu'après une déconnexion (Mon espace → Se déconnecter).
  */
 export default function ConnexionScreen() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string>();
-  const [sending, setSending] = useState(false);
+  const { values, errors, formError, sending, set, run } = useAccountForm();
 
-  const submit = async () => {
-    if (!email.trim() || !password) {
-      setError('Renseignez votre e-mail et votre mot de passe.');
-      return;
-    }
-    setError(undefined);
-    setSending(true);
-    try {
-      await api.signIn(email, password);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Connexion impossible.');
-      setSending(false);
-    }
-  };
+  const submit = () =>
+    run(['email'], async () => {
+      if (!values.password) throw new Error('Indiquez votre mot de passe.');
+      try {
+        await api.signIn(values.email, values.password);
+      } catch (e) {
+        // Compte créé mais adresse jamais confirmée : on reprend à la saisie du code.
+        if (!(e instanceof api.AccountError) || e.code !== 'email_non_confirme') throw e;
+        router.push({ pathname: '/inscription', params: { aConfirmer: values.email.trim() } });
+      }
+    });
 
   return (
-    <Screen edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Text style={[typography.title, styles.title]}>{APP_NAME}</Text>
-        <Text style={[typography.body, styles.subtitle]}>Connectez-vous pour retrouver vos biens.</Text>
-      </View>
+    <AccountScreen
+      title={APP_NAME}
+      subtitle="Connectez-vous pour retrouver vos biens."
+      error={formError}
+      actions={
+        <>
+          <Button label={sending ? 'Connexion…' : 'Se connecter'} onPress={submit} disabled={sending} fullWidth />
+          <LinkButton label="Mot de passe oublié ?" onPress={() => router.push('/mot-de-passe-oublie')} disabled={sending} />
+          <LinkButton label="Créer un compte" onPress={() => router.push('/inscription')} disabled={sending} />
+        </>
+      }>
       <FormField
         label="E-mail"
-        value={email}
-        onChangeText={setEmail}
+        value={values.email}
+        onChangeText={set('email')}
         placeholder="vous@exemple.com"
         keyboardType="email-address"
+        autoComplete="email"
+        error={errors.email}
       />
       <FormField
         label="Mot de passe"
-        value={password}
-        onChangeText={setPassword}
+        value={values.password}
+        onChangeText={set('password')}
         placeholder="Votre mot de passe"
+        autoComplete="current-password"
         secureTextEntry
-        error={error}
       />
-      <Button label={sending ? 'Connexion…' : 'Se connecter'} onPress={submit} disabled={sending} fullWidth />
-    </Screen>
+    </AccountScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  header: { marginTop: spacing.xxl, marginBottom: spacing.xl, gap: spacing.sm },
-  title: { color: colors.text },
-  subtitle: { color: colors.textMuted },
-});

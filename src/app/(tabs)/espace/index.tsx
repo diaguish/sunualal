@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Href, router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Card, Screen } from '@/components/ui';
+import { Button, Card, Screen } from '@/components/ui';
+import * as api from '@/data/api';
 import { colors, spacing, typography } from '@/theme';
 
 const ENTRIES: { title: string; subtitle: string; href: Href }[] = [
@@ -25,6 +26,8 @@ export default function MonEspaceScreen() {
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </Card>
       ))}
+      {/* La navigation racine affiche alors l'écran de connexion. */}
+      <Button label="Se déconnecter" icon="log-out-outline" variant="secondary" fullWidth onPress={() => api.signOut()} />
     </Screen>
   );
 }
