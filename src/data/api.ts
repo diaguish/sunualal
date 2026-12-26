@@ -46,7 +46,6 @@ export const {
   listReceipts,
   listExpenses,
   createExpense,
-  recordPayment,
   recordLeasePayment,
   confirmPayment,
 } = source;

@@ -119,18 +119,6 @@ export async function createExpense(input: Omit<Expense, 'id'>): Promise<Expense
   return delay(expense);
 }
 
-/**
- * Enregistre un paiement sur le mois indiqué, sans imputation ; génère la quittance s'il est confirmé.
- * @deprecated Utiliser `recordLeasePayment`, qui règle les mois les plus anciens d'abord.
- * Gardé le temps que les écrans passent à la nouvelle fonction.
- */
-export async function recordPayment(input: Omit<Payment, 'id'>): Promise<{ payment: Payment; receipt?: Receipt }> {
-  const payment: Payment = { ...input, id: newId('pay') };
-  db.payments.push(payment);
-  const receipt = payment.status === 'confirme' ? issueReceipt(payment) : undefined;
-  return delay({ payment, receipt });
-}
-
 const issueReceipt = (payment: Payment): Receipt => {
   const receipt = { id: newId('r'), paymentId: payment.id, number: `Q-${payment.period}-${nextId}`, issuedAt: payment.paidAt };
   db.receipts.push(receipt);
