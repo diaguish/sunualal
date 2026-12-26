@@ -67,6 +67,12 @@ export interface Payment {
   paidAt: string;
 }
 
+/** Règlement à enregistrer ; il sera réparti sur les mois dus. */
+export interface SettlementInput extends Omit<Payment, 'id' | 'period' | 'status'> {
+  /** UUID choisi par l'écran et gardé d'un essai à l'autre : un même règlement n'est jamais compté deux fois. */
+  requestId: ID;
+}
+
 /** Quittance générée pour un paiement confirmé. */
 export interface Receipt {
   id: ID;

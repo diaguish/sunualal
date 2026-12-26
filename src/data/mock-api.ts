@@ -1,5 +1,17 @@
 import { allocateOldestFirst, outstandingMonths, trackedPeriods } from '@/domain/rent';
-import type { ID, Lease, Payment, Profile, ProfileImage, Property, Receipt, Tenant, Unit, Expense } from '@/types/models';
+import type {
+  Expense,
+  ID,
+  Lease,
+  Payment,
+  Profile,
+  ProfileImage,
+  Property,
+  Receipt,
+  SettlementInput,
+  Tenant,
+  Unit,
+} from '@/types/models';
 
 import { AccountError } from './account-error';
 import * as db from './mock';
@@ -137,18 +149,6 @@ export async function createExpense(input: Omit<Expense, 'id'>): Promise<Expense
   return delay(expense);
 }
 
-/**
- * Enregistre un paiement sur le mois indiqué, sans imputation ; génère la quittance s'il est confirmé.
- * @deprecated Utiliser `recordLeasePayment`, qui règle les mois les plus anciens d'abord.
- * Gardé le temps que les écrans passent à la nouvelle fonction.
- */
-export async function recordPayment(input: Omit<Payment, 'id'>): Promise<{ payment: Payment; receipt?: Receipt }> {
-  const payment: Payment = { ...input, id: newId('pay') };
-  db.payments.push(payment);
-  const receipt = payment.status === 'confirme' ? issueReceipt(payment) : undefined;
-  return delay({ payment, receipt });
-}
-
 const issueReceipt = (payment: Payment): Receipt => {
   const receipt = { id: newId('r'), paymentId: payment.id, number: `Q-${payment.period}-${nextId}`, issuedAt: payment.paidAt };
   db.receipts.push(receipt);
@@ -165,19 +165,27 @@ function allocate(leaseId: ID, amount: number) {
   return allocations;
 }
 
+const settlements = new Map<ID, { payments: Payment[]; receipts: Receipt[] }>();
+
 /**
  * Enregistre un règlement confirmé d'un locataire.
  * Il est imputé sur les mois dus les plus anciens d'abord : une ligne de paiement et une quittance par mois touché.
+ * Renvoyé avec le même `requestId`, il n'est pas recompté.
  */
-export async function recordLeasePayment(
-  input: Omit<Payment, 'id' | 'period' | 'status'>,
-): Promise<{ payments: Payment[]; receipts: Receipt[] }> {
+export async function recordLeasePayment({
+  requestId,
+  ...input
+}: SettlementInput): Promise<{ payments: Payment[]; receipts: Receipt[] }> {
+  const known = settlements.get(requestId);
+  if (known) return delay(known);
   const payments = allocate(input.leaseId, input.amount).map(({ period, amount }) => {
     const payment: Payment = { ...input, id: newId('pay'), period, amount, status: 'confirme' };
     db.payments.push(payment);
     return payment;
   });
-  return delay({ payments, receipts: payments.map(issueReceipt) });
+  const settlement = { payments, receipts: payments.map(issueReceipt) };
+  settlements.set(requestId, settlement);
+  return delay(settlement);
 }
 
 /**
