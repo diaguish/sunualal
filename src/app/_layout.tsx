@@ -1,14 +1,22 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
 
+import * as api from '@/data/api';
 import { colors } from '@/theme';
 
 /**
  * Navigation racine.
  * - (tabs) : les 4 onglets + Mon espace
  * - ajouter-bien, paiement, notifications : écrans qui s'ouvrent par-dessus (modales)
+ * - connexion : seul écran accessible tant que le propriétaire n'est pas connecté
+ *   (avec les données fictives, on est toujours connecté : il n'apparaît jamais)
  */
 export default function RootLayout() {
+  const signedIn = useSignedIn();
+  // Le temps de lire la session enregistrée sur l'appareil : rien à afficher.
+  if (signedIn === undefined) return null;
+
   return (
     <>
       <StatusBar style="dark" />
@@ -17,20 +25,35 @@ export default function RootLayout() {
           headerShown: false,
           contentStyle: { backgroundColor: colors.background },
         }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="ajouter-bien" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="paiement" options={{ presentation: 'modal' }} />
-        <Stack.Screen
-          name="notifications"
-          options={{
-            presentation: 'modal',
-            headerShown: true,
-            title: 'Notifications',
-            headerStyle: { backgroundColor: colors.background },
-            headerTintColor: colors.primary,
-          }}
-        />
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="ajouter-bien" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="paiement" options={{ presentation: 'modal' }} />
+          <Stack.Screen
+            name="notifications"
+            options={{
+              presentation: 'modal',
+              headerShown: true,
+              title: 'Notifications',
+              headerStyle: { backgroundColor: colors.background },
+              headerTintColor: colors.primary,
+            }}
+          />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="connexion" />
+        </Stack.Protected>
       </Stack>
     </>
   );
+}
+
+/** `undefined` pendant la lecture de la session, puis suit chaque connexion et déconnexion. */
+function useSignedIn() {
+  const [signedIn, setSignedIn] = useState<boolean>();
+  useEffect(() => {
+    api.isSignedIn().then(setSignedIn);
+    return api.onSignInChange(setSignedIn);
+  }, []);
+  return signedIn;
 }
