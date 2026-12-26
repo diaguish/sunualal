@@ -1,4 +1,4 @@
-import type { Expense, Lease, Payment, Property, Receipt, Tenant, Unit } from '@/types/models';
+import type { Expense, Lease, Payment, Profile, Property, Receipt, Tenant, Unit } from '@/types/models';
 
 /**
  * Données fictives reprises de la maquette Figma.
@@ -8,6 +8,8 @@ import type { Expense, Lease, Payment, Property, Receipt, Tenant, Unit } from '@
 /** Date « du jour » figée pour que les statuts correspondent à la maquette. */
 export const MOCK_TODAY = '2026-10-14';
 export const MOCK_PERIOD = '2026-10';
+
+export const profile: Profile = { fullName: '' };
 
 export const properties: Property[] = [
   { id: 'p-teranga', name: 'Résidence Teranga', type: 'immeuble', address: 'Mermoz, Dakar' },
