@@ -79,6 +79,14 @@ function UnitSheetContent({ property, period, view, onClose }: UnitSheetProps & 
           />
         </View>
       )}
+      <Button
+        label="Modifier ce lot"
+        icon="create-outline"
+        variant="secondary"
+        fullWidth
+        style={styles.outlined}
+        onPress={() => go({ pathname: '/lot/[id]', params: { id: unit.id } })}
+      />
     </>
   );
 }
@@ -101,7 +109,16 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   headerText: { flex: 1, gap: 2 },
-  tile: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  outlined: { borderWidth: 1, borderColor: colors.border },
+  // S'élargit pour les noms longs (« Chambre 12 »).
+  tile: {
+    minWidth: 48,
+    height: 48,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tileFree: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.free },
   title: { color: colors.text, fontSize: 22 },
   onColor: { color: colors.textOnPrimary },
