@@ -6,12 +6,13 @@ Zone commune : toute modification de ce dossier passe par une PR dédiée, relue
 |---|---|
 | `migrations/20261222000000_schema_initial.sql` | Les 8 tables (une par type de `src/types/models.ts`), leurs contraintes et la sécurité (RLS). La table `interventions` est gardée, mais l'app ne l'utilise plus. |
 | `migrations/20261222000001_index_cles_etrangeres.sql` | Correction : index des clés étrangères dans le bon ordre de colonnes. |
+| `migrations/20261226000000_encaissements.sql` | Deux fonctions : `record_lease_payment` et `confirm_payment`. Elles règlent les mois les plus anciens d'abord et créent les quittances, tout ou rien. |
 | `seed.sql` | Le jeu de départ : les données fictives de la maquette, généré depuis `src/data/mock.ts`. |
 
 ## Installer la base (une seule fois)
 
 1. Tableau de bord Supabase → **SQL Editor** → nouvelle requête → collez `migrations/20261222000000_schema_initial.sql` → **Run**.
-   Faites de même avec `migrations/20261222000001_index_cles_etrangeres.sql`.
+   Faites de même avec les autres fichiers de `migrations/`, dans l'ordre de leur nom.
 2. **Authentication → Users → Add user** : créez le compte du propriétaire (e-mail + mot de passe).
 3. SQL Editor → collez `seed.sql` (renseignez `v_email` s'il y a plusieurs comptes) → **Run**.
    Le message « Jeu de départ ajouté : … » confirme l'ajout.

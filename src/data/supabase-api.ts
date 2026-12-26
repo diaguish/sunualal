@@ -247,26 +247,32 @@ export const createExpense = async (input: Omit<Expense, 'id'>): Promise<Expense
       .single(),
   );
 
-// ——— Encaissements : pas encore branchés ———
-// Un règlement touche plusieurs mois et crée leurs quittances : il faut l'enregistrer en une fois
-// (tout ou rien) avec une numérotation de quittances sans doublon. Ce sera une fonction de la base,
-// dans une prochaine PR. D'ici là, ces actions refusent avec un message clair.
+// ——— Encaissements ———
+// Un règlement touche plusieurs mois et crée leurs quittances. La base fait tout en une seule fois
+// (tout ou rien) : voir `supabase/migrations/20261226000000_encaissements.sql`.
 
-const notYet = (): never => {
-  throw new Error("L'encaissement n'est pas encore disponible avec la base Supabase. Repassez en données fictives pour le tester.");
-};
+type Settlement = { payments: Payment[]; receipts: Receipt[] };
 
-/** @deprecated Voir `mock-api.ts`. */
-export async function recordPayment(_input: Omit<Payment, 'id'>): Promise<{ payment: Payment; receipt?: Receipt }> {
-  return notYet();
+function settlement({ data, error }: { data: unknown; error: { message: string; code?: string } | null }): Settlement {
+  // P0001 : refus prévu par nos fonctions, avec un message en français prêt à afficher.
+  if (error?.code === 'P0001') throw new Error(error.message);
+  const result = one<{ payments: Record<string, unknown>[]; receipts: Receipt[] }>({ data, error });
+  return { payments: result.payments.map(withoutNulls) as unknown as Payment[], receipts: result.receipts };
 }
 
-export async function recordLeasePayment(
-  _input: Omit<Payment, 'id' | 'period' | 'status'>,
-): Promise<{ payments: Payment[]; receipts: Receipt[] }> {
-  return notYet();
-}
+/** Enregistre un règlement confirmé, imputé sur les mois dus les plus anciens d'abord (voir `mock-api.ts`). */
+export const recordLeasePayment = async (input: Omit<Payment, 'id' | 'period' | 'status'>): Promise<Settlement> =>
+  settlement(
+    await db().rpc('record_lease_payment', {
+      p_lease_id: input.leaseId,
+      p_amount: input.amount,
+      p_method: input.method,
+      p_reference: input.reference ?? null,
+      p_paid_at: input.paidAt,
+      p_period: await getCurrentPeriod(),
+    }),
+  );
 
-export async function confirmPayment(_paymentId: ID): Promise<{ payments: Payment[]; receipts: Receipt[] }> {
-  return notYet();
-}
+/** Confirme un paiement mobile money déclaré par un locataire ; sans effet s'il l'est déjà. */
+export const confirmPayment = async (paymentId: ID): Promise<Settlement> =>
+  settlement(await db().rpc('confirm_payment', { p_payment_id: paymentId, p_period: await getCurrentPeriod() }));
