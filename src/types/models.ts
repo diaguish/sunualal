@@ -27,7 +27,7 @@ export interface Unit {
   propertyId: ID;
   label: string; // « B1 », « RDC 2 », « Chambre 3 »
   floor?: string; // « Niv. B », « 2e étage »
-  description?: string; // « F2 »
+  description?: string; // type de logement (« F2 ») ou texte libre (« Studio »)
   rent: number; // loyer mensuel de référence
 }
 
