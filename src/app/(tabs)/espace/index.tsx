@@ -7,8 +7,7 @@ import { colors, spacing, typography } from '@/theme';
 
 const ENTRIES: { title: string; subtitle: string; href: Href }[] = [
   { title: 'Relances', subtitle: 'Messages prêts à envoyer', href: '/espace/relances' },
-  { title: 'Automatisations', subtitle: 'Rappels, liens et quittances', href: '/espace/automatisations' },
-  { title: 'Travaux et dépenses', subtitle: 'Suivre ce que coûtent vos biens', href: '/espace/travaux' },
+  { title: 'Dépenses', subtitle: 'Suivre ce que coûtent vos biens', href: '/espace/depenses' },
   { title: 'Documents', subtitle: 'Baux, états des lieux, reçus', href: '/espace/documents' },
   { title: 'Paramètres', subtitle: 'Compte, modes de paiement, messages', href: '/espace/parametres' },
 ];

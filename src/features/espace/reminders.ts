@@ -10,7 +10,7 @@ export const REMINDER_TONE_LABELS: Record<ReminderTone, string> = {
   mise_en_demeure: 'Mise en demeure',
 };
 
-/** Nom du palier, tel qu'il apparaît dans les réglages des automatisations. */
+/** Nom du palier affiché à côté des jours de retard. */
 export const REMINDER_STEP_LABELS: Record<ReminderTone, string> = {
   amical: 'Relance amicale',
   ferme: 'Relance ferme',
@@ -19,7 +19,7 @@ export const REMINDER_STEP_LABELS: Record<ReminderTone, string> = {
 
 /**
  * Jours de retard à partir desquels chaque palier est conseillé.
- * Valeurs du cadre Figma « Automatisations — réglages » ; elles deviendront réglables avec cet écran.
+ * Valeurs du cadre Figma « Automatisations — réglages » (écran retiré de l'app).
  */
 export const REMINDER_THRESHOLDS: Record<ReminderTone, number> = {
   amical: 3,
