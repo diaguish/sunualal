@@ -2,6 +2,8 @@ import * as mockApi from './mock-api';
 import { DATA_SOURCE } from './source';
 import * as supabaseApi from './supabase-api';
 
+export { AccountError } from './account-error';
+
 /**
  * Point d'accès UNIQUE aux données pour les écrans.
  *
@@ -16,11 +18,16 @@ import * as supabaseApi from './supabase-api';
 const source: typeof mockApi = DATA_SOURCE === 'supabase' ? supabaseApi : mockApi;
 
 export const {
-  // Connexion (toujours connecté avec les données fictives)
+  // Comptes (connecté d'office avec les données fictives)
   isSignedIn,
   onSignInChange,
   signIn,
   signOut,
+  signUp,
+  confirmSignUp,
+  resendSignUpCode,
+  requestPasswordReset,
+  resetPassword,
   // Contexte
   getToday,
   getCurrentPeriod,

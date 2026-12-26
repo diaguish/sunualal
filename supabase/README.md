@@ -23,6 +23,16 @@ Zone commune : toute modification de ce dossier passe par une PR dédiée, relue
 - L'app n'utilise que la clé *publishable*. Le SQL ci-dessus s'exécute dans le tableau de bord,
   jamais depuis l'app : la clé secrète et le mot de passe de la base ne quittent pas Supabase.
 
+## Comptes
+
+L'inscription et « Mot de passe oublié » envoient un **code** à saisir dans l'app (pas de lien à ouvrir).
+Réglages à faire dans le tableau de bord, **Authentication** :
+
+1. **Un service d'envoi d'e-mails (SMTP)**. Celui de Supabase n'écrit qu'aux membres du projet, 2 e-mails par heure,
+   et ses modèles ne sont pas modifiables sur un projet gratuit créé depuis juin 2026.
+2. **Email Templates → Confirm signup** et **Reset password** : afficher le code avec `{{ .Token }}`.
+3. **Mot de passe** : 8 caractères au minimum, comme dans l'app.
+
 ## Modifier le schéma
 
 Ne modifiez jamais une migration déjà exécutée : ajoutez un nouveau fichier

@@ -1,6 +1,7 @@
 import { allocateOldestFirst, outstandingMonths, trackedPeriods } from '@/domain/rent';
 import type { ID, Lease, Payment, Property, Receipt, Tenant, Unit, Expense } from '@/types/models';
 
+import { AccountError } from './account-error';
 import * as db from './mock';
 
 /**
@@ -15,12 +16,58 @@ const delay = <T>(value: T): Promise<T> => new Promise((resolve) => setTimeout((
 let nextId = 1000;
 const newId = (prefix: string) => `${prefix}-${nextId++}`;
 
-// ——— Connexion : pas de compte avec les données fictives ———
+// ——— Comptes : simulés, rien n'est vérifié ni enregistré ———
+// L'app s'ouvre connectée. Après une déconnexion, tout e-mail et tout mot de passe conviennent,
+// et tout code convient sauf `000000`, qui permet de voir l'erreur.
 
-export const isSignedIn = () => delay(true);
-export const onSignInChange = (_listener: (signedIn: boolean) => void): (() => void) => () => {};
-export async function signIn(_email: string, _password: string): Promise<void> {}
-export async function signOut(): Promise<void> {}
+let signedIn = true;
+const signInListeners = new Set<(signedIn: boolean) => void>();
+const setSignedIn = (value: boolean) => {
+  signedIn = value;
+  signInListeners.forEach((listener) => listener(value));
+};
+const checkCode = (code: string) => {
+  if (code.trim() === '000000') throw new AccountError('Code incorrect ou expiré. Demandez-en un nouveau.');
+};
+
+export const isSignedIn = () => delay(signedIn);
+
+export const onSignInChange = (listener: (signedIn: boolean) => void): (() => void) => {
+  signInListeners.add(listener);
+  return () => signInListeners.delete(listener);
+};
+
+export async function signIn(_email: string, _password: string): Promise<void> {
+  await delay(undefined);
+  setSignedIn(true);
+}
+
+export async function signOut(): Promise<void> {
+  await delay(undefined);
+  setSignedIn(false);
+}
+
+/** Crée un compte. `needsCode` : il reste à saisir le code reçu par e-mail ; sinon on est déjà connecté. */
+export const signUp = (_email: string, _password: string): Promise<{ needsCode: boolean }> => delay({ needsCode: true });
+
+/** Confirme l'adresse avec le code reçu par e-mail, puis connecte. */
+export async function confirmSignUp(_email: string, code: string): Promise<void> {
+  await delay(undefined);
+  checkCode(code);
+  setSignedIn(true);
+}
+
+export const resendSignUpCode = (_email: string): Promise<void> => delay(undefined);
+
+/** Envoie par e-mail un code pour changer de mot de passe. Ne dit pas si le compte existe. */
+export const requestPasswordReset = (_email: string): Promise<void> => delay(undefined);
+
+/** Change le mot de passe avec le code reçu par e-mail, puis connecte. */
+export async function resetPassword(_email: string, code: string, _password: string): Promise<void> {
+  await delay(undefined);
+  checkCode(code);
+  setSignedIn(true);
+}
 
 // ——— Contexte ———
 
