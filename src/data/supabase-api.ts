@@ -1,4 +1,4 @@
-import type { ID, Lease, Payment, Property, Receipt, Tenant, Unit, Expense } from '@/types/models';
+import type { ID, Lease, Payment, Profile, ProfileImage, Property, Receipt, Tenant, Unit, Expense } from '@/types/models';
 
 import { AccountError } from './account-error';
 import { getSupabase } from './supabase';
@@ -32,6 +32,7 @@ function withoutNulls(row: Record<string, unknown>) {
 }
 
 const COLUMNS = {
+  profiles: 'fullName:full_name, waveNumber:wave_number, orangeMoneyNumber:orange_money_number, logo_path, signature_path',
   properties: 'id, name, type, address',
   units: 'id, propertyId:property_id, label, floor, description, rent',
   tenants: 'id, fullName:full_name, phone',
@@ -152,6 +153,75 @@ export async function resetPassword(email: string, code: string, password: strin
   checkAccount(error);
   recovering = undefined;
   signInListeners.forEach((listener) => listener(true));
+}
+
+// ——— Profil du propriétaire ———
+
+/** Espace de stockage privé ; chaque compte n'a accès qu'au dossier à son nom. */
+const images = () => db().storage.from('profils');
+const IMAGE_URL_SECONDS = 3600;
+
+type ProfileRow = Omit<Profile, 'logoUrl' | 'signatureUrl'> & { logo_path?: string; signature_path?: string };
+
+const profileRow = async () => maybeOne<ProfileRow>(await db().from('profiles').select(COLUMNS.profiles).maybeSingle());
+
+/** Adresse temporaire d'une image ; `undefined` si elle manque, pour que le reste du profil s'affiche. */
+async function imageUrl(path: string | undefined): Promise<string | undefined> {
+  if (!path) return undefined;
+  const { data } = await images().createSignedUrl(path, IMAGE_URL_SECONDS);
+  return data?.signedUrl;
+}
+
+/** Crée ou modifie la ligne du compte connecté ; les colonnes absentes de `values` ne changent pas. */
+async function saveProfile(ownerId: string, values: Record<string, string | null>) {
+  rows(await db().from('profiles').upsert({ owner_id: ownerId, ...values }, { onConflict: 'owner_id' }));
+}
+
+async function ownerId(): Promise<string> {
+  const { data } = await db().auth.getSession();
+  if (!data.session) throw new Error('Reconnectez-vous pour continuer.');
+  return data.session.user.id;
+}
+
+/** Le profil du compte connecté, vide s'il n'a encore rien enregistré. */
+export async function getProfile(): Promise<Profile> {
+  const row = await profileRow();
+  if (!row) return { fullName: '' };
+  const { logo_path, signature_path, ...profile } = row;
+  const [logoUrl, signatureUrl] = await Promise.all([imageUrl(logo_path), imageUrl(signature_path)]);
+  return { ...profile, logoUrl, signatureUrl };
+}
+
+/** Enregistre le nom et les numéros ; `undefined` efface un numéro. */
+export async function updateProfile(
+  input: Pick<Profile, 'fullName' | 'waveNumber' | 'orangeMoneyNumber'>,
+): Promise<Profile> {
+  await saveProfile(await ownerId(), {
+    full_name: input.fullName,
+    wave_number: input.waveNumber ?? null,
+    orange_money_number: input.orangeMoneyNumber ?? null,
+  });
+  return getProfile();
+}
+
+/** Remplace le logo ou la signature par une image PNG en base64 ; `undefined` la retire. */
+export async function setProfileImage(image: ProfileImage, png: string | undefined): Promise<Profile> {
+  const owner = await ownerId();
+  const column = `${image}_path` as const;
+  const previous = (await profileRow())?.[column];
+
+  let path: string | null = null;
+  if (png) {
+    // Un nouveau nom à chaque envoi : sinon l'ancienne image resterait affichée depuis le cache.
+    path = `${owner}/${image}-${Date.now()}.png`;
+    const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0));
+    const { error } = await images().upload(path, bytes.buffer, { contentType: 'image/png' });
+    if (error) throw new Error(`Supabase : ${error.message}`);
+  }
+  await saveProfile(owner, { [column]: path });
+  // L'ancienne image n'est supprimée qu'une fois la nouvelle enregistrée.
+  if (previous) await images().remove([previous]);
+  return getProfile();
 }
 
 // ——— Contexte : la vraie date du jour ———

@@ -28,6 +28,10 @@ export const {
   resendSignUpCode,
   requestPasswordReset,
   resetPassword,
+  // Profil du propriétaire
+  getProfile,
+  updateProfile,
+  setProfileImage,
   // Contexte
   getToday,
   getCurrentPeriod,

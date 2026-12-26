@@ -90,5 +90,17 @@ export interface Expense {
 /** Statut d'une unité pour une période donnée (couleurs de la grille des lots). */
 export type RentStatus = 'paye' | 'en_retard' | 'a_verifier' | 'a_payer' | 'libre';
 
+/** Profil du propriétaire (Mon espace → Paramètres), repris sur les quittances et les demandes de paiement. */
+export interface Profile {
+  fullName: string; // vide tant qu'il n'est pas renseigné
+  waveNumber?: string; // « +221 77 123 45 67 »
+  orangeMoneyNumber?: string;
+  /** Adresse de l'image, à mettre dans `<Image>` ou dans le `<img>` d'un PDF. Valable une heure : ne pas la garder. */
+  logoUrl?: string;
+  signatureUrl?: string;
+}
+
+export type ProfileImage = 'logo' | 'signature';
+
 /** Ton du message de relance. */
 export type ReminderTone = 'amical' | 'ferme' | 'mise_en_demeure';
