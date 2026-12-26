@@ -1,5 +1,17 @@
 import { allocateOldestFirst, outstandingMonths, trackedPeriods } from '@/domain/rent';
-import type { ID, Lease, Payment, Property, Receipt, SettlementInput, Tenant, Unit, Expense } from '@/types/models';
+import type {
+  Expense,
+  ID,
+  Lease,
+  Payment,
+  Profile,
+  ProfileImage,
+  Property,
+  Receipt,
+  SettlementInput,
+  Tenant,
+  Unit,
+} from '@/types/models';
 
 import { AccountError } from './account-error';
 import * as db from './mock';
@@ -67,6 +79,24 @@ export async function resetPassword(_email: string, code: string, _password: str
   await delay(undefined);
   checkCode(code);
   setSignedIn(true);
+}
+
+// ——— Profil du propriétaire ———
+
+export const getProfile = (): Promise<Profile> => delay({ ...db.profile });
+
+/** Enregistre le nom et les numéros ; `undefined` efface un numéro. */
+export async function updateProfile(
+  input: Pick<Profile, 'fullName' | 'waveNumber' | 'orangeMoneyNumber'>,
+): Promise<Profile> {
+  Object.assign(db.profile, input);
+  return getProfile();
+}
+
+/** Remplace le logo ou la signature par une image PNG en base64 ; `undefined` la retire. */
+export async function setProfileImage(image: ProfileImage, png: string | undefined): Promise<Profile> {
+  db.profile[`${image}Url`] = png && `data:image/png;base64,${png}`;
+  return getProfile();
 }
 
 // ——— Contexte ———
