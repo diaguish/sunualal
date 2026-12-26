@@ -81,6 +81,20 @@ export const getProperty = (id: ID): Promise<Property | undefined> => delay(db.p
 export const listUnits = (propertyId?: ID): Promise<Unit[]> =>
   delay(propertyId ? db.units.filter((u) => u.propertyId === propertyId) : db.units);
 
+/** Ajoute des lots à un bien, tous ou aucun. */
+export async function createUnits(propertyId: ID, inputs: Omit<Unit, 'id' | 'propertyId'>[]): Promise<Unit[]> {
+  const units = inputs.map((input): Unit => ({ ...input, propertyId, id: newId('u') }));
+  db.units.push(...units);
+  return delay(units);
+}
+
+/** Modifie un lot. Un champ présent mais `undefined` (étage, description) est vidé. */
+export async function updateUnit(id: ID, changes: Partial<Omit<Unit, 'id' | 'propertyId'>>): Promise<Unit | undefined> {
+  const unit = db.units.find((u) => u.id === id);
+  if (unit) Object.assign(unit, changes);
+  return delay(unit);
+}
+
 export const listTenants = (): Promise<Tenant[]> => delay(db.tenants);
 export const getTenant = (id: ID): Promise<Tenant | undefined> => delay(db.tenants.find((t) => t.id === id));
 

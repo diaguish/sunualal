@@ -179,6 +179,25 @@ export async function listUnits(propertyId?: ID): Promise<Unit[]> {
   return rows(await (propertyId ? query.eq('property_id', propertyId) : query));
 }
 
+/** Ajoute des lots à un bien, tous ou aucun (un seul envoi). */
+export async function createUnits(propertyId: ID, inputs: Omit<Unit, 'id' | 'propertyId'>[]): Promise<Unit[]> {
+  const units = inputs.map(({ label, floor, description, rent }) => ({
+    property_id: propertyId,
+    label,
+    floor: floor ?? null,
+    description: description ?? null,
+    rent,
+  }));
+  return rows(await db().from('units').insert(units).select(COLUMNS.units));
+}
+
+/** Modifie un lot. Un champ présent mais `undefined` (étage, description) est vidé. */
+export async function updateUnit(id: ID, changes: Partial<Omit<Unit, 'id' | 'propertyId'>>): Promise<Unit | undefined> {
+  // `undefined` disparaîtrait de l'envoi : la base attend `null` pour vider une colonne.
+  const values = Object.fromEntries(Object.entries(changes).map(([key, value]) => [key, value ?? null]));
+  return maybeOne(await db().from('units').update(values).eq('id', id).select(COLUMNS.units).maybeSingle());
+}
+
 export const listTenants = async (): Promise<Tenant[]> =>
   rows(await db().from('tenants').select(COLUMNS.tenants).order('full_name'));
 
