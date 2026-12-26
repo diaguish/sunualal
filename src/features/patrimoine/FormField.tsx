@@ -1,4 +1,4 @@
-import { KeyboardTypeOptions, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardTypeOptions, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 
 import { colors, radius, spacing, typography } from '@/theme';
 
@@ -11,6 +11,8 @@ interface FormFieldProps {
   autoCapitalize?: 'none' | 'words' | 'sentences';
   /** Masque la saisie (mot de passe). */
   secureTextEntry?: boolean;
+  /** Aide le téléphone à proposer l'e-mail, le mot de passe enregistré ou le code reçu. */
+  autoComplete?: TextInputProps['autoComplete'];
   error?: string;
 }
 
