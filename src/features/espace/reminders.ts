@@ -93,7 +93,7 @@ export function reminderMessage(r: Reminder, tone: ReminderTone): string {
     case 'amical':
       return [
         `Bonjour ${firstName},`,
-        `Petit rappel : ${months}${lot} ${plural ? 'ne sont pas encore réglés' : 'n’est pas encore réglé'} (${amount}).`,
+        `petit rappel : ${months}${lot} ${plural ? 'ne sont pas encore réglés' : 'n’est pas encore réglé'} (${amount}).`,
         'Merci de faire le nécessaire dès que possible. Bonne journée !',
       ].join(' ');
     case 'ferme':
