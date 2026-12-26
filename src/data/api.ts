@@ -42,7 +42,4 @@ export const {
   recordPayment,
   recordLeasePayment,
   confirmPayment,
-  // Travaux
-  listInterventions,
-  completeIntervention,
 } = source;

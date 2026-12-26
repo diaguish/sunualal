@@ -1,4 +1,4 @@
-import type { ID, Intervention, Lease, Payment, Property, Receipt, Tenant, Unit, Expense } from '@/types/models';
+import type { ID, Lease, Payment, Property, Receipt, Tenant, Unit, Expense } from '@/types/models';
 
 import { getSupabase } from './supabase';
 
@@ -38,8 +38,6 @@ const COLUMNS = {
   payments: 'id, leaseId:lease_id, period, amount, method, reference, status, paidAt:paid_at',
   receipts: 'id, paymentId:payment_id, number, issuedAt:issued_at',
   expenses: 'id, propertyId:property_id, unitId:unit_id, label, category, amount, date',
-  interventions:
-    'id, propertyId:property_id, unitId:unit_id, label, reportedByTenantId:reported_by_tenant_id, reportedAt:reported_at, estimatedCost:estimated_cost, status',
 } as const;
 
 // ——— Connexion ———
@@ -158,15 +156,6 @@ export const createExpense = async (input: Omit<Expense, 'id'>): Promise<Expense
       .select(COLUMNS.expenses)
       .single(),
   );
-
-// ——— Travaux : interventions ———
-
-export const listInterventions = async (): Promise<Intervention[]> =>
-  rows(await db().from('interventions').select(COLUMNS.interventions).order('reported_at'));
-
-/** Marque une intervention comme terminée. */
-export const completeIntervention = async (id: ID): Promise<Intervention | undefined> =>
-  maybeOne(await db().from('interventions').update({ status: 'termine' }).eq('id', id).select(COLUMNS.interventions).maybeSingle());
 
 // ——— Encaissements : pas encore branchés ———
 // Un règlement touche plusieurs mois et crée leurs quittances : il faut l'enregistrer en une fois

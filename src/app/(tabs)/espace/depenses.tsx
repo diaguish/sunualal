@@ -1,4 +1,3 @@
-import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -62,7 +61,6 @@ export default function DepensesScreen() {
 
   return (
     <Screen edges={[]}>
-      <Stack.Screen options={{ title: 'Dépenses' }} />
       <Text style={[typography.caption, styles.muted]}>Dépenses et résultat net du mois</Text>
 
       <Button label="Ajouter une dépense" icon="add" onPress={() => setAdding(true)} />
