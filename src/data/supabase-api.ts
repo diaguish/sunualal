@@ -1,4 +1,4 @@
-import type { ID, Lease, Payment, Property, Receipt, Tenant, Unit, Expense } from '@/types/models';
+import type { ID, Lease, Payment, Property, Receipt, SettlementInput, Tenant, Unit, Expense } from '@/types/models';
 
 import { AccountError } from './account-error';
 import { getSupabase } from './supabase';
@@ -253,15 +253,22 @@ export const createExpense = async (input: Omit<Expense, 'id'>): Promise<Expense
 
 type Settlement = { payments: Payment[]; receipts: Receipt[] };
 
+const RETRY_MESSAGE =
+  'Vérifiez votre connexion, puis réessayez. Si le paiement est déjà passé, il ne sera pas compté deux fois.';
+
 function settlement({ data, error }: { data: unknown; error: { message: string; code?: string } | null }): Settlement {
-  // P0001 : refus prévu par nos fonctions, avec un message en français prêt à afficher.
-  if (error?.code === 'P0001') throw new Error(error.message);
+  if (error) {
+    // P0001 : refus prévu par nos fonctions, avec un message en français prêt à afficher.
+    // Sinon, souvent le réseau : on ne sait pas si l'envoi est passé, mais réessayer est sans risque.
+    const message = error.code === 'P0001' ? error.message : RETRY_MESSAGE;
+    throw new Error(message, { cause: error });
+  }
   const result = one<{ payments: Record<string, unknown>[]; receipts: Receipt[] }>({ data, error });
   return { payments: result.payments.map(withoutNulls) as unknown as Payment[], receipts: result.receipts };
 }
 
-/** Enregistre un règlement confirmé, imputé sur les mois dus les plus anciens d'abord (voir `mock-api.ts`). */
-export const recordLeasePayment = async (input: Omit<Payment, 'id' | 'period' | 'status'>): Promise<Settlement> =>
+/** Enregistre un règlement confirmé, imputé sur les mois dus les plus anciens d'abord. Renvoyé avec le même `requestId`, il n'est pas recompté. */
+export const recordLeasePayment = async (input: SettlementInput): Promise<Settlement> =>
   settlement(
     await db().rpc('record_lease_payment', {
       p_lease_id: input.leaseId,
@@ -270,6 +277,7 @@ export const recordLeasePayment = async (input: Omit<Payment, 'id' | 'period' | 
       p_reference: input.reference ?? null,
       p_paid_at: input.paidAt,
       p_period: await getCurrentPeriod(),
+      p_payment_id: input.requestId,
     }),
   );
 
