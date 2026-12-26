@@ -129,9 +129,36 @@ Les identifiants provisoires sont `sn.keurclair.app` (iOS et Android, dans `app.
 
 ---
 
-## 6. Ce qui reste à décider ensemble
+## 6. Données : fictives ou Supabase
 
-- **Backend** : Django (que vous connaissez) ou Supabase / Firebase. Seul `src/data/api.ts` sera concerné.
+Par défaut, l'app tourne sur des **données fictives en mémoire** (`src/data/mock.ts`) : rien à configurer,
+mais tout est perdu au rechargement.
+
+Le backend retenu est **Supabase** (base Postgres). Il se branche uniquement dans `src/data/` :
+
+- `src/data/source.ts` — l'interrupteur `DATA_SOURCE` (`mock` ou `supabase`) ;
+- `src/data/api.ts` — ce que les écrans importent ; il prend les fonctions de l'un des deux fichiers suivants,
+  qui ont exactement les mêmes (le typecheck le vérifie) :
+  - `src/data/mock-api.ts` — les données fictives ;
+  - `src/data/supabase-api.ts` — la base Supabase ;
+- `src/data/supabase.ts` — le client Supabase (guide : https://docs.expo.dev/guides/using-supabase/) ;
+- `supabase/` — le schéma de la base et le jeu de départ (mode d'emploi dans `supabase/README.md`).
+
+Pour l'activer : copiez `.env.example` en `.env.local`, mettez `EXPO_PUBLIC_DATA_SOURCE=supabase` et
+l'URL + la clé *publishable* du projet, puis relancez `npx expo start --clear` (les variables sont figées
+dans le bundle : sans `--clear`, l'ancienne valeur peut rester). Ces deux valeurs sont publiques ;
+ce sont les règles RLS de chaque table qui protègent les données. Jamais de mot de passe ni de clé secrète dans l'app.
+
+En mode Supabase :
+
+- l'app s'ouvre sur l'écran **Connexion** (e-mail + mot de passe du compte créé dans
+  *Authentication → Users*), provisoire en attendant le choix SMS ou e-mail ;
+- la date du jour est la vraie date du téléphone (et non octobre 2026 comme dans les données fictives) ;
+- **l'encaissement n'est pas encore branché** (Saisir un paiement, Confirmer un paiement mobile money) :
+  il refuse avec une erreur ; ce sera une fonction de la base, dans une prochaine PR.
+
+## 7. Ce qui reste à décider ensemble
+
 - **Connexion** : numéro de téléphone + code SMS ? e-mail ?
 - **Envoi des relances** : WhatsApp, SMS ?
 - **Paiements Wave / Orange Money** : saisie manuelle d'abord, intégration des API ensuite ?

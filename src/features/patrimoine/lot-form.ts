@@ -1,5 +1,7 @@
 import type { Unit } from '@/types/models';
 
+import { parseAmountInput } from './tenant-form';
+
 /** Ce que l'utilisateur saisit pour un lot, tel quel (tout en texte). */
 export interface LotValues {
   label: string;
@@ -14,10 +16,10 @@ export type LotInput = Pick<Unit, 'label' | 'floor' | 'description' | 'rent'>;
 
 export const clean = (text: string) => text.trim().replace(/\s+/g, ' ');
 
-/** « 150 000 » → 150000 ; `undefined` si ce n'est pas un montant entier positif. */
+/** « 150 000 » ou « 150.000 » → 150000 ; `undefined` si le montant est vide ou nul. */
 export const parseRent = (rentText: string) => {
-  const rent = Number(rentText.replace(/\s/g, ''));
-  return Number.isInteger(rent) && rent > 0 ? rent : undefined;
+  const rent = parseAmountInput(rentText);
+  return rent > 0 ? rent : undefined;
 };
 
 /**
