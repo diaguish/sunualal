@@ -1,5 +1,6 @@
+import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -48,6 +49,8 @@ export default function SaisirPaiementScreen() {
   const [method, setMethod] = useState<PaymentMethod>('wave');
   const [reference, setReference] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Un numéro par locataire, gardé après une erreur : si le premier envoi est passé, réessayer ne le compte pas deux fois.
+  const requestIds = useRef<Record<string, string>>({});
 
   const option = data?.options.find((o) => o.lease.id === leaseId);
 
@@ -78,7 +81,9 @@ export default function SaisirPaiementScreen() {
   const submit = async () => {
     setSubmitting(true);
     try {
+      requestIds.current[option.lease.id] ??= randomUUID();
       const { payments } = await api.recordLeasePayment({
+        requestId: requestIds.current[option.lease.id],
         leaseId: option.lease.id,
         amount,
         method,
@@ -86,9 +91,9 @@ export default function SaisirPaiementScreen() {
         paidAt: data.today,
       });
       router.replace({ pathname: '/paiement/confirme', params: { paymentIds: payments.map((p) => p.id).join(',') } });
-    } catch {
+    } catch (e) {
       setSubmitting(false);
-      Alert.alert('Paiement non enregistré', 'Une erreur est survenue. Réessayez.');
+      Alert.alert('Enregistrement non confirmé', e instanceof Error ? e.message : 'Réessayez.');
     }
   };
 

@@ -7,6 +7,7 @@ Zone commune : toute modification de ce dossier passe par une PR dédiée, relue
 | `migrations/20261222000000_schema_initial.sql` | Les 8 tables (une par type de `src/types/models.ts`), leurs contraintes et la sécurité (RLS). La table `interventions` est gardée, mais l'app ne l'utilise plus. |
 | `migrations/20261222000001_index_cles_etrangeres.sql` | Correction : index des clés étrangères dans le bon ordre de colonnes. |
 | `migrations/20261226000000_encaissements.sql` | Deux fonctions : `record_lease_payment` et `confirm_payment`. Elles règlent les mois les plus anciens d'abord et créent les quittances, tout ou rien. |
+| `migrations/20261226000001_paiement_sans_doublon.sql` | Remplace `record_lease_payment` : un même paiement envoyé deux fois (réseau coupé) n'est compté qu'une fois. |
 | `seed.sql` | Le jeu de départ : les données fictives de la maquette, généré depuis `src/data/mock.ts`. |
 
 ## Installer la base (une seule fois)
