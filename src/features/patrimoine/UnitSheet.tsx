@@ -16,10 +16,12 @@ interface UnitSheetProps {
   /** Lot affiché ; `undefined` ferme la fiche. */
   view: UnitView | undefined;
   onClose: () => void;
+  /** « Louer ce lot », pour un lot libre. */
+  onRent: (view: UnitView) => void;
 }
 
 /** Fiche d'un lot, ouverte depuis la grille : locataire, situation du loyer et actions. */
-export function UnitSheet({ property, period, view, onClose }: UnitSheetProps) {
+export function UnitSheet({ property, period, view, onClose, onRent }: UnitSheetProps) {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={!!view} transparent animationType="slide" onRequestClose={onClose}>
@@ -27,14 +29,14 @@ export function UnitSheet({ property, period, view, onClose }: UnitSheetProps) {
       {view && (
         <View style={[styles.sheet, { paddingBottom: spacing.xl + insets.bottom }]}>
           <View style={styles.handle} />
-          <UnitSheetContent property={property} period={period} view={view} onClose={onClose} />
+          <UnitSheetContent property={property} period={period} view={view} onClose={onClose} onRent={onRent} />
         </View>
       )}
     </Modal>
   );
 }
 
-function UnitSheetContent({ property, period, view, onClose }: UnitSheetProps & { view: UnitView }) {
+function UnitSheetContent({ property, period, view, onClose, onRent }: UnitSheetProps & { view: UnitView }) {
   const { unit, status, lease, tenant } = view;
   const free = status === 'libre';
   const unitName = [unit.description, unit.label].filter(Boolean).join(' ');
@@ -64,8 +66,7 @@ function UnitSheetContent({ property, period, view, onClose }: UnitSheetProps & 
       <RentSituation view={view} period={period} />
 
       {free ? (
-        // L'écran « Louer un lot » n'existe pas encore : la gestion des baux passe par Locataires.
-        <Button label="Louer ce lot" fullWidth onPress={() => go('/locataires')} />
+        <Button label="Louer ce lot" fullWidth onPress={() => onRent(view)} />
       ) : (
         <View style={styles.actions}>
           {status !== 'paye' && (

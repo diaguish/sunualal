@@ -69,10 +69,34 @@ const normalize = (text: string) =>
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase();
 
-/** Recherche sur le nom du locataire, le lot et le bien. */
-export function matchesSearch(entry: TenantEntry, query: string): boolean {
-  const target = normalize(`${entry.tenant.fullName} ${entry.view.unit.label} ${entry.propertyName}`);
+/** Chaque mot cherché se trouve dans le texte. */
+function containsWords(text: string, query: string): boolean {
+  const target = normalize(text);
   return normalize(query)
     .split(/\s+/)
     .every((word) => target.includes(word));
 }
+
+/** Recherche sur le nom du locataire, le lot et le bien. */
+export const matchesSearch = (entry: TenantEntry, query: string): boolean =>
+  containsWords(`${entry.tenant.fullName} ${entry.view.unit.label} ${entry.propertyName}`, query);
+
+/** Un locataire déjà enregistré, qu'on peut choisir pour louer un lot. */
+export interface TenantChoice {
+  tenant: Tenant;
+  /** Lots qu'il occupe déjà ; vide s'il n'en loue aucun. */
+  units: string[];
+}
+
+/** Tous les locataires, par ordre alphabétique, y compris ceux qui n'ont pas de bail. */
+export const buildTenantChoices = (tenants: Tenant[], views: UnitView[]): TenantChoice[] =>
+  tenants
+    .map((tenant) => ({
+      tenant,
+      units: views.filter((v) => v.lease?.tenantId === tenant.id).map((v) => v.unit.label),
+    }))
+    .sort((a, b) => a.tenant.fullName.localeCompare(b.tenant.fullName, 'fr'));
+
+/** Recherche sur le nom ou le numéro (« 771234567 » trouve « +221 77 123 45 67 »). */
+export const matchesChoice = ({ tenant }: TenantChoice, query: string): boolean =>
+  containsWords(`${tenant.fullName} ${tenant.phone} ${tenant.phone.replace(/\D/g, '')}`, query);
