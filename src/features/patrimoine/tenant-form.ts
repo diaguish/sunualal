@@ -2,6 +2,9 @@ import type { Lease, Tenant } from '@/types/models';
 
 /** Ce que l'utilisateur saisit, tel quel (tout en texte). */
 export interface TenantFormValues {
+  /** Louer à un nouveau locataire, ou à quelqu'un déjà enregistré (`tenantId`). */
+  mode: 'nouveau' | 'existant';
+  tenantId: string | undefined;
   fullName: string;
   phone: string;
   unitId: string | undefined;
@@ -51,19 +54,22 @@ export function formatPhone(text: string): string | undefined {
   return match ? `+221 ${match.slice(1).join(' ')}` : undefined;
 }
 
-/** Vérifie la saisie : soit les erreurs à afficher, soit le locataire et le bail à créer. */
+/** Vérifie la saisie : soit les erreurs à afficher, soit le bail à créer et son locataire (à créer, ou déjà connu). */
 export function parseTenantForm(
   values: TenantFormValues,
 ):
   | { errors: TenantFormErrors }
-  | { tenant: Omit<Tenant, 'id'>; lease: Omit<Lease, 'id' | 'tenantId'> } {
+  | { tenant: Omit<Tenant, 'id'> | { id: string }; lease: Omit<Lease, 'id' | 'tenantId'> } {
   const errors: TenantFormErrors = {};
+  const existing = values.mode === 'existant';
 
   const fullName = values.fullName.trim().replace(/\s+/g, ' ');
-  if (!fullName) errors.fullName = 'Indiquez le nom du locataire.';
+  if (!existing && !fullName) errors.fullName = 'Indiquez le nom du locataire.';
 
   const phone = formatPhone(values.phone);
-  if (!phone) errors.phone = 'Numéro à 9 chiffres attendu, ex. 77 123 45 67.';
+  if (!existing && !phone) errors.phone = 'Numéro à 9 chiffres attendu, ex. 77 123 45 67.';
+
+  if (existing && !values.tenantId) errors.tenantId = 'Choisissez le locataire.';
 
   if (!values.unitId) errors.unitId = 'Choisissez le lot loué.';
 
@@ -80,9 +86,10 @@ export function parseTenantForm(
   if (!endDate) errors.endDate = 'Date attendue : JJ/MM/AAAA.';
   else if (startDate && endDate <= startDate) errors.endDate = 'La fin doit être après le début.';
 
-  if (Object.keys(errors).length > 0 || !phone || !values.unitId || !startDate || !endDate) return { errors };
+  const tenant = existing ? values.tenantId && { id: values.tenantId } : phone && { fullName, phone };
+  if (Object.keys(errors).length > 0 || !tenant || !values.unitId || !startDate || !endDate) return { errors };
   return {
-    tenant: { fullName, phone },
+    tenant,
     lease: { unitId: values.unitId, rent, dueDay, startDate, endDate },
   };
 }

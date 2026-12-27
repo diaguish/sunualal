@@ -12,6 +12,7 @@ import { buildUnitViews } from '@/features/patrimoine/units';
 import { useReloadOnFocus } from '@/features/patrimoine/use-reload-on-focus';
 import { useData } from '@/hooks/use-data';
 import { colors, radius, spacing, typography } from '@/theme';
+import type { Lease } from '@/types/models';
 
 type Filter = 'tous' | 'impayes' | 'fin_de_bail';
 
@@ -54,12 +55,7 @@ export default function LocatairesScreen() {
   const visible = data?.entries.filter((e) => activeFilter.matches(e) && matchesSearch(e, query.trim()));
   const opened = data?.entries.find((e) => e.lease.id === openId);
 
-  const addTenant = async (
-    tenantInput: Parameters<typeof api.createTenant>[0],
-    leaseInput: Omit<Parameters<typeof api.createLease>[0], 'tenantId'>,
-  ) => {
-    const tenant = await api.createTenant(tenantInput);
-    const lease = await api.createLease({ ...leaseInput, tenantId: tenant.id });
+  const showAdded = (lease: Lease) => {
     // Filtres retirés pour être sûr de voir le nouveau locataire, dont la fiche s'ouvre une fois la liste rechargée.
     setFilter('tous');
     setQuery('');
@@ -133,7 +129,7 @@ export default function LocatairesScreen() {
           today={data.today}
           freeUnits={data.freeUnits}
           onClose={() => setAdding(false)}
-          onSubmit={addTenant}
+          onSaved={showAdded}
         />
       )}
     </Screen>
