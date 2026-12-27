@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Href, router } from 'expo-router';
-import { ComponentProps } from 'react';
+import { ComponentProps, useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader, Button, Card, SectionHeader } from '@/components/ui';
 import * as api from '@/data/api';
 import { paidAmount } from '@/domain/rent';
+import { takeWelcome } from '@/features/comptes/welcome';
 import { buildActivity, buildDeadlines, buildPropertySummaries } from '@/features/patrimoine/dashboard';
 import { ActivityRow, DeadlineRow } from '@/features/patrimoine/DashboardRows';
 import { PropertyCard } from '@/features/patrimoine/PropertyCard';
@@ -49,6 +50,11 @@ export default function AccueilScreen() {
     };
   }, []);
   useReloadOnFocus(reload);
+
+  // Premier passage après une inscription : on propose le nom et le logo.
+  useEffect(() => {
+    if (takeWelcome()) router.push('/bienvenue');
+  }, []);
 
   const progress = data && data.expected > 0 ? data.received / data.expected : 0;
 
