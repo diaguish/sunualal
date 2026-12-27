@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Screen } from '@/components/ui';
 import * as api from '@/data/api';
+import { isCurrentLease } from '@/domain/lease';
 import { LotErrors, LotValues, parseLot } from '@/features/patrimoine/lot-form';
 import { LotFields } from '@/features/patrimoine/LotFields';
 import { useData } from '@/hooks/use-data';
@@ -20,7 +21,7 @@ export default function ModifierLotScreen() {
       unit,
       property: properties.find((p) => p.id === unit?.propertyId),
       otherLabels: units.filter((u) => u.propertyId === unit?.propertyId && u.id !== id).map((u) => u.label),
-      rented: leases.some((l) => l.unitId === id),
+      rented: leases.some((l) => l.unitId === id && isCurrentLease(l)),
     };
   }, [id]);
 

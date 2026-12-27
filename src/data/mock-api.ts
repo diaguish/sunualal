@@ -16,6 +16,8 @@ import type {
 import { AccountError } from './account-error';
 import * as db from './mock';
 
+import { leaseEnding } from '@/domain/lease';
+
 /**
  * Accès aux données fictives en mémoire (`mock.ts`), quand `DATA_SOURCE` vaut `mock`.
  *
@@ -147,6 +149,55 @@ export async function createLease(input: Omit<Lease, 'id'>): Promise<Lease> {
   const lease: Lease = { ...input, id: newId('l') };
   db.leases.push(lease);
   return delay(lease);
+}
+
+export async function updateProperty(id: ID, changes: Pick<Property, 'name' | 'address'>): Promise<Property | undefined> {
+  const property = db.properties.find((p) => p.id === id);
+  if (property) Object.assign(property, changes);
+  return delay(property);
+}
+
+export async function updateTenant(id: ID, changes: Omit<Tenant, 'id'>): Promise<Tenant | undefined> {
+  const tenant = db.tenants.find((t) => t.id === id);
+  if (tenant) Object.assign(tenant, changes);
+  return delay(tenant);
+}
+
+/** Termine un bail : le lot redevient libre, les paiements et les quittances sont gardés. */
+export async function endLease(lease: Lease, endedOn: string): Promise<Lease> {
+  const stored = db.leases.find((l) => l.id === lease.id && !l.endedOn);
+  if (!stored) throw new Error('Bail introuvable ou déjà terminé.');
+  return delay(Object.assign(stored, leaseEnding(stored, endedOn)));
+}
+
+/** Retire du tableau, sur place, les lignes qui correspondent. */
+function removeWhere<T>(list: T[], matches: (item: T) => boolean) {
+  for (let i = list.length - 1; i >= 0; i--) if (matches(list[i])) list.splice(i, 1);
+}
+
+const hasPayments = (leases: Lease[]) => db.payments.some((p) => leases.some((l) => l.id === p.leaseId));
+
+/** Supprime un locataire et ses baux. `false` : il a des paiements, rien n'est supprimé. */
+export async function deleteTenant(id: ID): Promise<boolean> {
+  const leases = db.leases.filter((l) => l.tenantId === id);
+  if (hasPayments(leases)) return delay(false);
+  removeWhere(db.leases, (l) => leases.includes(l));
+  removeWhere(db.tenants, (t) => t.id === id);
+  return delay(true);
+}
+
+/**
+ * Supprime un bien, ses lots et leurs baux ; les locataires restent enregistrés.
+ * `false` : il a des paiements ou des dépenses, rien n'est supprimé.
+ */
+export async function deleteProperty(id: ID): Promise<boolean> {
+  const units = db.units.filter((u) => u.propertyId === id);
+  const leases = db.leases.filter((l) => units.some((u) => u.id === l.unitId));
+  if (hasPayments(leases) || db.expenses.some((e) => e.propertyId === id)) return delay(false);
+  removeWhere(db.leases, (l) => leases.includes(l));
+  removeWhere(db.units, (u) => units.includes(u));
+  removeWhere(db.properties, (p) => p.id === id);
+  return delay(true);
 }
 
 // ——— Argent : paiements, quittances, dépenses ———

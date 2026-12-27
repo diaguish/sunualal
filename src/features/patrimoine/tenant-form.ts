@@ -54,6 +54,22 @@ export function formatPhone(text: string): string | undefined {
   return match ? `+221 ${match.slice(1).join(' ')}` : undefined;
 }
 
+/** Vérifie le nom et le téléphone d'un locataire. */
+export function parseIdentity(
+  name: string,
+  phoneText: string,
+): { errors: Pick<TenantFormErrors, 'fullName' | 'phone'> } | { tenant: Omit<Tenant, 'id'> } {
+  const fullName = name.trim().replace(/\s+/g, ' ');
+  const phone = formatPhone(phoneText);
+  if (fullName && phone) return { tenant: { fullName, phone } };
+  return {
+    errors: {
+      ...(!fullName && { fullName: 'Indiquez le nom du locataire.' }),
+      ...(!phone && { phone: 'Numéro à 9 chiffres attendu, ex. 77 123 45 67.' }),
+    },
+  };
+}
+
 /** Vérifie la saisie : soit les erreurs à afficher, soit le bail à créer et son locataire (à créer, ou déjà connu). */
 export function parseTenantForm(
   values: TenantFormValues,
@@ -63,11 +79,8 @@ export function parseTenantForm(
   const errors: TenantFormErrors = {};
   const existing = values.mode === 'existant';
 
-  const fullName = values.fullName.trim().replace(/\s+/g, ' ');
-  if (!existing && !fullName) errors.fullName = 'Indiquez le nom du locataire.';
-
-  const phone = formatPhone(values.phone);
-  if (!existing && !phone) errors.phone = 'Numéro à 9 chiffres attendu, ex. 77 123 45 67.';
+  const identity = existing ? undefined : parseIdentity(values.fullName, values.phone);
+  if (identity && 'errors' in identity) Object.assign(errors, identity.errors);
 
   if (existing && !values.tenantId) errors.tenantId = 'Choisissez le locataire.';
 
@@ -86,7 +99,7 @@ export function parseTenantForm(
   if (!endDate) errors.endDate = 'Date attendue : JJ/MM/AAAA.';
   else if (startDate && endDate <= startDate) errors.endDate = 'La fin doit être après le début.';
 
-  const tenant = existing ? values.tenantId && { id: values.tenantId } : phone && { fullName, phone };
+  const tenant = identity ? 'tenant' in identity && identity.tenant : values.tenantId && { id: values.tenantId };
   if (Object.keys(errors).length > 0 || !tenant || !values.unitId || !startDate || !endDate) return { errors };
   return {
     tenant,
