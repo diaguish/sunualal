@@ -8,6 +8,7 @@ import { colors } from '@/theme';
 /**
  * Navigation racine.
  * - (tabs) : les 4 onglets + Mon espace
+ * - bienvenue : nom et logo, proposés une fois après l'inscription
  * - ajouter-bien, paiement, notifications : écrans qui s'ouvrent par-dessus (modales)
  * - connexion, inscription, mot-de-passe-oublie : seuls écrans accessibles sans être connecté
  *   (avec les données fictives, on est connecté au démarrage : ils apparaissent après une déconnexion)
@@ -27,6 +28,7 @@ export default function RootLayout() {
         }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="bienvenue" />
           <Stack.Screen name="ajouter-bien" options={{ presentation: 'modal' }} />
           <Stack.Screen name="paiement" options={{ presentation: 'modal' }} />
           <Stack.Screen
