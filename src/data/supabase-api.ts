@@ -1,5 +1,7 @@
 import type { ID, Lease, Payment, Property, Receipt, SettlementInput, Tenant, Unit, Expense } from '@/types/models';
 
+import { leaseEnding } from '@/domain/lease';
+
 import { AccountError } from './account-error';
 import { getSupabase } from './supabase';
 
@@ -35,7 +37,7 @@ const COLUMNS = {
   properties: 'id, name, type, address',
   units: 'id, propertyId:property_id, label, floor, description, rent',
   tenants: 'id, fullName:full_name, phone',
-  leases: 'id, unitId:unit_id, tenantId:tenant_id, rent, dueDay:due_day, startDate:start_date, endDate:end_date',
+  leases: 'id, unitId:unit_id, tenantId:tenant_id, rent, dueDay:due_day, startDate:start_date, endDate:end_date, endedOn:ended_on',
   payments: 'id, leaseId:lease_id, period, amount, method, reference, status, paidAt:paid_at',
   receipts: 'id, paymentId:payment_id, number, issuedAt:issued_at',
   expenses: 'id, propertyId:property_id, unitId:unit_id, label, category, amount, date',
@@ -217,6 +219,49 @@ export const createLease = async (input: Omit<Lease, 'id'>): Promise<Lease> =>
       .select(COLUMNS.leases)
       .single(),
   );
+
+export async function updateProperty(id: ID, changes: Pick<Property, 'name' | 'address'>): Promise<Property | undefined> {
+  const { name, address } = changes;
+  return maybeOne(
+    await db().from('properties').update({ name, address }).eq('id', id).select(COLUMNS.properties).maybeSingle(),
+  );
+}
+
+export async function updateTenant(id: ID, changes: Omit<Tenant, 'id'>): Promise<Tenant | undefined> {
+  const values = { full_name: changes.fullName, phone: changes.phone };
+  return maybeOne(await db().from('tenants').update(values).eq('id', id).select(COLUMNS.tenants).maybeSingle());
+}
+
+/** Termine un bail : le lot redevient libre, les paiements et les quittances sont gardés. */
+export async function endLease(lease: Lease, endedOn: string): Promise<Lease> {
+  const ending = leaseEnding(lease, endedOn);
+  return one(
+    await db()
+      .from('leases')
+      .update({ ended_on: ending.endedOn, end_date: ending.endDate })
+      .eq('id', lease.id)
+      .is('ended_on', null)
+      .select(COLUMNS.leases)
+      .single(),
+  );
+}
+
+/** Supprime un locataire et ses baux. `false` : il a des paiements, rien n'est supprimé. */
+export async function deleteTenant(id: ID): Promise<boolean> {
+  const { data, error } = await db().rpc('delete_tenant', { p_tenant_id: id });
+  if (error) throw new Error(`Supabase : ${error.message}`);
+  return data === true;
+}
+
+/**
+ * Supprime un bien, ses lots et leurs baux ; les locataires restent enregistrés.
+ * `false` : il a des paiements ou des dépenses, rien n'est supprimé.
+ */
+export async function deleteProperty(id: ID): Promise<boolean> {
+  const { data, error } = await db().rpc('delete_property', { p_property_id: id });
+  if (error) throw new Error(`Supabase : ${error.message}`);
+  return data === true;
+}
 
 // ——— Argent : paiements, quittances, dépenses ———
 

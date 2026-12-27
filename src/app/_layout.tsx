@@ -11,6 +11,7 @@ import { colors } from '@/theme';
  * - ajouter-bien, paiement, notifications : écrans qui s'ouvrent par-dessus (modales)
  * - connexion, inscription, mot-de-passe-oublie : seuls écrans accessibles sans être connecté
  *   (avec les données fictives, on est connecté au démarrage : ils apparaissent après une déconnexion)
+ * - locataire, bien : modifier, supprimer, terminer un bail
  */
 export default function RootLayout() {
   const signedIn = useSignedIn();
@@ -39,6 +40,8 @@ export default function RootLayout() {
               headerTintColor: colors.primary,
             }}
           />
+          <Stack.Screen name="locataire/[id]" />
+          <Stack.Screen name="bien/[id]" />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="connexion" />
