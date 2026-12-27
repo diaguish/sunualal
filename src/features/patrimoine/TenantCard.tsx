@@ -17,10 +17,12 @@ interface TenantCardProps {
   period: string;
   /** « Saisir un paiement » : par défaut ouvre l'écran directement ; la fiche en fenêtre se ferme d'abord. */
   onCollect?: () => void;
+  /** « Modifier ou terminer le bail ». */
+  onEdit?: () => void;
 }
 
 /** Fiche du locataire : contact, bail et loyer du mois. Affichée dans `TenantSheet`. */
-export function TenantCard({ entry, period, onCollect }: TenantCardProps) {
+export function TenantCard({ entry, period, onCollect, onEdit }: TenantCardProps) {
   const { tenant, lease, view, propertyName } = entry;
   const phoneDigits = tenant.phone.replace(/\D/g, '');
 
@@ -76,6 +78,17 @@ export function TenantCard({ entry, period, onCollect }: TenantCardProps) {
       </View>
 
       {entry.regularity.length > 0 && <RegularityDots months={entry.regularity} />}
+
+      {onEdit && (
+        <Button
+          label="Modifier ou terminer le bail"
+          icon="create-outline"
+          variant="secondary"
+          fullWidth
+          style={styles.outlined}
+          onPress={onEdit}
+        />
+      )}
     </Card>
   );
 }

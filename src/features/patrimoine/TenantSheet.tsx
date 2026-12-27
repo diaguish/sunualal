@@ -57,6 +57,7 @@ export function TenantSheet({ entry, period, onClose }: TenantSheetProps) {
               entry={entry}
               period={period}
               onCollect={() => openAfterClose({ pathname: '/paiement/nouveau', params: { leaseId: entry.lease.id } })}
+              onEdit={() => openAfterClose({ pathname: '/locataire/[id]', params: { id: entry.tenant.id } })}
             />
           </ScrollView>
         </View>

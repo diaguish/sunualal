@@ -6,7 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader, Button, Card, SectionHeader } from '@/components/ui';
 import * as api from '@/data/api';
-import { paidAmount } from '@/domain/rent';
+import { isCurrentLease } from '@/domain/lease';
+import { dueDate, paidAmount } from '@/domain/rent';
 import { buildActivity, buildDeadlines, buildPropertySummaries } from '@/features/patrimoine/dashboard';
 import { ActivityRow, DeadlineRow } from '@/features/patrimoine/DashboardRows';
 import { PropertyCard } from '@/features/patrimoine/PropertyCard';
@@ -33,8 +34,10 @@ export default function AccueilScreen() {
       api.listTenants(),
       api.listPayments(),
     ]);
-    const expected = leases.reduce((sum, l) => sum + l.rent, 0);
-    const received = leases.reduce((sum, l) => sum + paidAmount(l.id, period, payments), 0);
+    // Un locataire parti ce mois-ci compte encore si son loyer était dû avant son départ.
+    const owing = leases.filter((l) => isCurrentLease(l) || dueDate(l, period) <= l.endDate);
+    const expected = owing.reduce((sum, l) => sum + l.rent, 0);
+    const received = owing.reduce((sum, l) => sum + paidAmount(l.id, period, payments), 0);
     const views = buildUnitViews(units, leases, tenants, payments, period, today);
     const entries = buildTenantEntries(views, properties, payments, period, today);
     return {
