@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui';
 import * as api from '@/data/api';
+import { isCurrentLease } from '@/domain/lease';
 import { ChoiceChips } from '@/features/argent/ChoiceChips';
 import { colors, spacing, typography } from '@/theme';
 import type { Lease, Tenant } from '@/types/models';
@@ -97,7 +98,7 @@ function FormContent({ today, freeUnits, tenants, onClose, onSaved }: Omit<AddTe
     try {
       // Loué entre-temps depuis un autre appareil, ou par un essai dont la réponse s'est perdue.
       const leases = await api.listLeases();
-      if (leases.some((l) => l.unitId === parsed.lease.unitId)) {
+      if (leases.some((l) => l.unitId === parsed.lease.unitId && isCurrentLease(l))) {
         setSaveError('Ce lot est déjà loué. Fermez cette fenêtre pour voir sa fiche à jour.');
         setSaving(false);
         return;

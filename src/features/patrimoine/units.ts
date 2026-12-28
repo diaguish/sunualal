@@ -1,3 +1,4 @@
+import { isCurrentLease } from '@/domain/lease';
 import { daysLate, dueDate, remainingAmount, rentStatus } from '@/domain/rent';
 import type { Lease, Payment, RentStatus, Tenant, Unit } from '@/types/models';
 
@@ -15,7 +16,7 @@ export interface UnitView {
   late: number;
 }
 
-/** Associe chaque unité à son bail, son locataire et son statut de loyer. Une unité sans bail est « libre ». */
+/** Associe chaque unité à son bail, son locataire et son statut de loyer. Une unité sans bail en cours est « libre ». */
 export function buildUnitViews(
   units: Unit[],
   leases: Lease[],
@@ -25,7 +26,7 @@ export function buildUnitViews(
   today: string,
 ): UnitView[] {
   return units.map((unit) => {
-    const lease = leases.find((l) => l.unitId === unit.id);
+    const lease = leases.find((l) => l.unitId === unit.id && isCurrentLease(l));
     if (!lease) return { unit, status: 'libre', remaining: 0, late: 0 };
     const computed = rentStatus(lease, period, payments, today);
     // Bail signé après l'échéance du mois : ce locataire n'est pas en retard, son premier loyer reste à venir.

@@ -97,6 +97,9 @@ export const buildTenantChoices = (tenants: Tenant[], views: UnitView[]): Tenant
     }))
     .sort((a, b) => a.tenant.fullName.localeCompare(b.tenant.fullName, 'fr'));
 
+/** Locataires enregistrés sans bail en cours : partis, ou dont le bien a été supprimé. */
+export const withoutLease = (choices: TenantChoice[]): TenantChoice[] => choices.filter((c) => c.units.length === 0);
+
 /** Recherche sur le nom ou le numéro (« 771234567 » trouve « +221 77 123 45 67 »). */
 export const matchesChoice = ({ tenant }: TenantChoice, query: string): boolean =>
   containsWords(`${tenant.fullName} ${tenant.phone} ${tenant.phone.replace(/\D/g, '')}`, query);

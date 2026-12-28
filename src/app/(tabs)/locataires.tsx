@@ -1,5 +1,6 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { AppHeader, Button, Card, Screen } from '@/components/ui';
 import * as api from '@/data/api';
@@ -7,7 +8,14 @@ import { AddTenantForm } from '@/features/patrimoine/AddTenantForm';
 import { FilterChip } from '@/features/patrimoine/FilterChip';
 import { TenantRow } from '@/features/patrimoine/TenantRow';
 import { TenantSheet } from '@/features/patrimoine/TenantSheet';
-import { buildTenantEntries, matchesSearch, TenantEntry } from '@/features/patrimoine/tenants';
+import {
+  buildTenantChoices,
+  buildTenantEntries,
+  matchesChoice,
+  matchesSearch,
+  TenantEntry,
+  withoutLease,
+} from '@/features/patrimoine/tenants';
 import { buildUnitViews } from '@/features/patrimoine/units';
 import { useReloadOnFocus } from '@/features/patrimoine/use-reload-on-focus';
 import { useNotificationCount } from '@/features/notifications/use-notification-count';
@@ -39,7 +47,13 @@ export default function LocatairesScreen() {
     const freeUnits = views
       .filter((view) => view.status === 'libre')
       .map((view) => ({ view, propertyName: properties.find((p) => p.id === view.unit.propertyId)?.name ?? '' }));
-    return { today, period, freeUnits, entries: buildTenantEntries(views, properties, payments, period, today) };
+    return {
+      today,
+      period,
+      freeUnits,
+      entries: buildTenantEntries(views, properties, payments, period, today),
+      without: withoutLease(buildTenantChoices(tenants, views)),
+    };
   }, []);
   useReloadOnFocus(reload);
   const notificationCount = useNotificationCount();
@@ -55,6 +69,7 @@ export default function LocatairesScreen() {
 
   const activeFilter = FILTERS.find((f) => f.key === filter) ?? FILTERS[0];
   const visible = data?.entries.filter((e) => activeFilter.matches(e) && matchesSearch(e, query.trim()));
+  const without = filter === 'tous' ? (data?.without.filter((c) => matchesChoice(c, query.trim())) ?? []) : [];
   const opened = data?.entries.find((e) => e.lease.id === openId);
 
   const showAdded = (lease: Lease) => {
@@ -123,6 +138,23 @@ export default function LocatairesScreen() {
         </Card>
       )}
 
+      {without.length > 0 && (
+        <Card>
+          <Text style={[typography.heading, styles.text]}>Sans lot</Text>
+          <Text style={[typography.caption, styles.muted]}>Partis ou pas encore installés. Touchez pour modifier.</Text>
+          {without.map(({ tenant }) => (
+            <Pressable
+              key={tenant.id}
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: '/locataire/[id]', params: { id: tenant.id } })}
+              style={styles.withoutRow}>
+              <Text style={[typography.bodyStrong, styles.text]}>{tenant.fullName}</Text>
+              <Text style={[typography.caption, styles.muted]}>{tenant.phone}</Text>
+            </Pressable>
+          ))}
+        </Card>
+      )}
+
       {data && <TenantSheet entry={opened} period={data.period} onClose={() => setOpenId(undefined)} />}
 
       {data && (
@@ -149,4 +181,5 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   chips: { gap: spacing.sm },
+  withoutRow: { paddingVertical: spacing.sm },
 });

@@ -82,6 +82,12 @@ export default function ImmeublesScreen() {
             <Text style={[typography.title, styles.text]}>{property.name}</Text>
             <Text style={[typography.caption, styles.muted]}>{property.address}</Text>
           </View>
+          <Button
+            label="Modifier ce bien"
+            icon="create-outline"
+            variant="secondary"
+            onPress={() => router.push({ pathname: '/bien/[id]', params: { id: property.id } })}
+          />
 
           <PropertyStats received={received} expected={expected} rented={leases.length} total={views.length} />
 
