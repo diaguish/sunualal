@@ -101,6 +101,15 @@ export async function setProfileImage(image: ProfileImage, png: string | undefin
   return getProfile();
 }
 
+/** Vide les données fictives jusqu'au prochain démarrage de l'app ; le profil est gardé. */
+export async function eraseAllData(): Promise<void> {
+  [db.receipts, db.payments, db.expenses, db.leases, db.tenants, db.units, db.properties].forEach((list) => {
+    list.length = 0;
+  });
+  settlements.clear();
+  await delay(undefined);
+}
+
 // ——— Contexte ———
 
 export const getToday = () => delay(db.MOCK_TODAY);

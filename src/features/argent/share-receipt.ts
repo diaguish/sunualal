@@ -3,6 +3,8 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
+import type { Profile } from '@/types/models';
+
 import { A4, receiptFileName, receiptHtml } from './receipt-pdf';
 import type { ReceiptView } from './receipts';
 
@@ -11,8 +13,8 @@ import type { ReceiptView } from './receipts';
  * Dans un navigateur, où l'on ne peut pas partager un fichier, ouvre la fenêtre d'impression
  * (« Enregistrer en PDF »).
  */
-export async function shareReceiptPdf(view: ReceiptView, appName: string): Promise<void> {
-  const html = receiptHtml(view, appName);
+export async function shareReceiptPdf(view: ReceiptView, appName: string, profile: Profile): Promise<void> {
+  const html = receiptHtml(view, appName, profile);
   if (Platform.OS === 'web') {
     await Print.printAsync({ html });
     return;

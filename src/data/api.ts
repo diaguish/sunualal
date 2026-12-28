@@ -32,6 +32,7 @@ export const {
   getProfile,
   updateProfile,
   setProfileImage,
+  eraseAllData,
   // Contexte
   getToday,
   getCurrentPeriod,

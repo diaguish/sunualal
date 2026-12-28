@@ -1,4 +1,6 @@
+import { isCurrentLease } from '@/domain/lease';
 import {
+  dueDate,
   OutstandingMonth,
   outstandingMonths,
   paidAmount,
@@ -37,7 +39,41 @@ export function unitLabel(option: LeaseOption): string {
 
 export const STATUS_ORDER: Record<RentStatus, number> = { en_retard: 0, a_payer: 1, a_verifier: 2, paye: 3, libre: 4 };
 
-/** Baux de la période, ceux qui doivent de l'argent en premier (retards d'abord). */
+/** Le locataire est parti avant l'échéance du mois : ce loyer n'est pas dû. */
+export const leftBeforeDue = (lease: Lease, period: string): boolean =>
+  !isCurrentLease(lease) && lease.endDate < dueDate(lease, period);
+
+/** Situation d'un bail, même terminé et soldé. */
+export function buildLeaseOption(
+  lease: Lease,
+  tenants: Tenant[],
+  units: Unit[],
+  properties: Property[],
+  payments: Payment[],
+  period: string,
+  today: string,
+): LeaseOption {
+  const unit = units.find((u) => u.id === lease.unitId);
+  const owed = outstandingMonths(lease, payments, trackedPeriods(payments, period));
+  const left = leftBeforeDue(lease, period);
+  return {
+    lease,
+    tenant: tenants.find((t) => t.id === lease.tenantId),
+    unit,
+    property: properties.find((p) => p.id === unit?.propertyId),
+    paid: paidAmount(lease.id, period, payments),
+    remaining: left ? 0 : remainingAmount(lease, period, payments),
+    // Parti avant l'échéance, il ne peut devoir que des mois plus anciens.
+    status: left ? (owed.length > 0 ? 'en_retard' : 'paye') : rentStatus(lease, period, payments, today),
+    owed,
+    totalDue: owed.reduce((sum, m) => sum + m.remaining, 0),
+  };
+}
+
+/**
+ * Baux de la période, ceux qui doivent de l'argent en premier (retards d'abord).
+ * Un locataire parti avant l'échéance du mois n'y figure que s'il doit encore d'anciens loyers.
+ */
 export function buildLeaseOptions(
   leases: Lease[],
   tenants: Tenant[],
@@ -47,23 +83,9 @@ export function buildLeaseOptions(
   period: string,
   today: string,
 ): LeaseOption[] {
-  const periods = trackedPeriods(payments, period);
   return leases
-    .map((lease) => {
-      const unit = units.find((u) => u.id === lease.unitId);
-      const owed = outstandingMonths(lease, payments, periods);
-      return {
-        lease,
-        tenant: tenants.find((t) => t.id === lease.tenantId),
-        unit,
-        property: properties.find((p) => p.id === unit?.propertyId),
-        paid: paidAmount(lease.id, period, payments),
-        remaining: remainingAmount(lease, period, payments),
-        status: rentStatus(lease, period, payments, today),
-        owed,
-        totalDue: owed.reduce((sum, m) => sum + m.remaining, 0),
-      };
-    })
+    .map((lease) => buildLeaseOption(lease, tenants, units, properties, payments, period, today))
+    .filter((option) => option.totalDue > 0 || !leftBeforeDue(option.lease, period))
     .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
 }
 

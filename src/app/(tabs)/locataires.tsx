@@ -10,6 +10,7 @@ import { TenantSheet } from '@/features/patrimoine/TenantSheet';
 import { buildTenantEntries, matchesSearch, TenantEntry } from '@/features/patrimoine/tenants';
 import { buildUnitViews } from '@/features/patrimoine/units';
 import { useReloadOnFocus } from '@/features/patrimoine/use-reload-on-focus';
+import { useNotificationCount } from '@/features/notifications/use-notification-count';
 import { useData } from '@/hooks/use-data';
 import { colors, radius, spacing, typography } from '@/theme';
 import type { Lease } from '@/types/models';
@@ -41,6 +42,7 @@ export default function LocatairesScreen() {
     return { today, period, freeUnits, entries: buildTenantEntries(views, properties, payments, period, today) };
   }, []);
   useReloadOnFocus(reload);
+  const notificationCount = useNotificationCount();
 
   const [filter, setFilter] = useState<Filter>('tous');
   const [query, setQuery] = useState('');
@@ -77,7 +79,7 @@ export default function LocatairesScreen() {
 
   return (
     <Screen>
-      <AppHeader notificationCount={6} />
+      <AppHeader notificationCount={notificationCount} />
 
       <View>
         <Text style={[typography.title, styles.text]}>Locataires</Text>
