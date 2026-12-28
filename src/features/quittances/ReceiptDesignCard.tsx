@@ -1,20 +1,19 @@
 import * as Print from 'expo-print';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card } from '@/components/ui';
 import { APP_NAME } from '@/constants/app';
 import * as api from '@/data/api';
 import { A4 } from '@/features/argent/receipt-pdf';
 import { ChoiceChips } from '@/features/argent/ChoiceChips';
-import { colors, radius, ReceiptColor, receiptColors, spacing, typography } from '@/theme';
+import { colors, spacing, typography } from '@/theme';
 import type { Profile } from '@/types/models';
 
-import { RECEIPT_COLOR_LABELS, RECEIPT_STYLES, receiptDocumentHtml } from './receipt-template';
+import { ColorPicker } from './ColorPicker';
+import { RECEIPT_STYLES, receiptDocumentHtml } from './receipt-template';
 import { ReceiptPreview } from './ReceiptPreview';
 import { SAMPLE_RECEIPT } from './sample-receipt';
-
-const COLOR_KEYS = Object.keys(receiptColors) as ReceiptColor[];
 
 type Design = Pick<Profile, 'receiptStyle' | 'receiptColor'>;
 
@@ -27,7 +26,6 @@ interface ReceiptDesignCardProps {
 /** Choix du modèle et de la couleur des quittances, avec un aperçu. Enregistré aussitôt. */
 export function ReceiptDesignCard({ profile, onDesign }: ReceiptDesignCardProps) {
   const style = profile.receiptStyle ?? 'classique';
-  const color = profile.receiptColor ?? 'vert';
   const [error, setError] = useState<string>();
   // Un enregistrement après l'autre : le dernier choix est toujours celui qui reste.
   const saving = useRef<Promise<unknown>>(Promise.resolve());
@@ -54,20 +52,7 @@ export function ReceiptDesignCard({ profile, onDesign }: ReceiptDesignCardProps)
       </View>
       <ChoiceChips options={RECEIPT_STYLES} value={style} onChange={(receiptStyle) => choose({ receiptStyle })} />
 
-      <Text style={[typography.bodyStrong, styles.text]}>Couleur : {RECEIPT_COLOR_LABELS[color] ?? RECEIPT_COLOR_LABELS.vert}</Text>
-      <View style={styles.colors}>
-        {COLOR_KEYS.map((key) => (
-          <Pressable
-            key={key}
-            onPress={() => choose({ receiptColor: key })}
-            accessibilityRole="radio"
-            accessibilityLabel={RECEIPT_COLOR_LABELS[key]}
-            accessibilityState={{ selected: key === color, checked: key === color }}
-            style={[styles.ring, key === color && { borderColor: receiptColors[key].main }]}>
-            <View style={[styles.dot, { backgroundColor: receiptColors[key].main }]} />
-          </Pressable>
-        ))}
-      </View>
+      <ColorPicker value={profile.receiptColor ?? 'vert'} onChange={(receiptColor) => choose({ receiptColor })} />
 
       <ReceiptPreview profile={profile} />
       {error && <Text style={[typography.body, styles.error]}>{error}</Text>}
@@ -81,8 +66,5 @@ const styles = StyleSheet.create({
   text: { color: colors.text },
   muted: { color: colors.textMuted },
   error: { color: colors.late },
-  colors: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  ring: { padding: 3, borderWidth: 2, borderColor: 'transparent', borderRadius: radius.pill },
-  dot: { width: 34, height: 34, borderRadius: radius.pill },
   outlined: { borderWidth: 1, borderColor: colors.border },
 });
