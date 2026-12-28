@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/ui';
+import { hasEndDate } from '@/domain/lease';
 import { colors, radius, spacing, typography } from '@/theme';
 import { formatDate } from '@/utils/format';
 
@@ -30,7 +31,9 @@ export function TenantRow({ entry, selected, onPress }: TenantRowProps) {
         <Text style={[typography.caption, styles.muted]} numberOfLines={1}>
           {propertyName} · {view.unit.label}
         </Text>
-        <Text style={[typography.caption, styles.name]}>{formatDate(lease.endDate, true)}</Text>
+        <Text style={[typography.caption, styles.name]}>
+          {hasEndDate(lease) ? formatDate(lease.endDate, true) : 'Sans date de fin'}
+        </Text>
         {endingSoon && <Text style={[typography.caption, styles.warning]}>{remainingLabel(daysLeft)}</Text>}
       </View>
     </Pressable>
