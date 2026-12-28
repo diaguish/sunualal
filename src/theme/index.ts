@@ -1,7 +1,7 @@
 import { TextStyle } from 'react-native';
 
-export { colors } from './colors';
-export type { ColorName } from './colors';
+export { colors, receiptColors } from './colors';
+export type { ColorName, ReceiptColor, ReceiptColorName } from './colors';
 
 /** Échelle d'espacement (multiples de 4). */
 export const spacing = {

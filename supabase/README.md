@@ -10,6 +10,7 @@ Zone commune : toute modification de ce dossier passe par une PR dédiée, relue
 | `migrations/20261226000001_paiement_sans_doublon.sql` | Remplace `record_lease_payment` : un même paiement envoyé deux fois (réseau coupé) n'est compté qu'une fois. |
 | `migrations/20261226000002_profil_proprietaire.sql` | Table `profiles` (nom, numéros Wave et Orange Money, logo, signature) et espace d'images privé `profils`, avec leur sécurité (RLS). |
 | `migrations/20261228000000_effacement.sql` | Fonction `erase_my_data` (Paramètres) : efface toutes les données du compte connecté, sauf son profil. |
+| `migrations/20261229000000_modele_quittance.sql` | Quittances personnalisées : modèle, couleur, adresse et téléphone, quatre colonnes dans `profiles`. |
 | `seed.sql` | Le jeu de départ : les données fictives de la maquette, généré depuis `src/data/mock.ts`. |
 
 ## Installer la base (une seule fois)

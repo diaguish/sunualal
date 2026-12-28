@@ -87,9 +87,9 @@ export async function resetPassword(_email: string, code: string, _password: str
 
 export const getProfile = (): Promise<Profile> => delay({ ...db.profile });
 
-/** Enregistre le nom et les numéros ; `undefined` efface un numéro. */
+/** Enregistre le nom, les numéros et les coordonnées ; `undefined` efface l'ancienne valeur. */
 export async function updateProfile(
-  input: Pick<Profile, 'fullName' | 'waveNumber' | 'orangeMoneyNumber'>,
+  input: Pick<Profile, 'fullName' | 'waveNumber' | 'orangeMoneyNumber' | 'address' | 'phone'>,
 ): Promise<Profile> {
   Object.assign(db.profile, input);
   return getProfile();
@@ -98,6 +98,12 @@ export async function updateProfile(
 /** Remplace le logo ou la signature par une image PNG en base64 ; `undefined` la retire. */
 export async function setProfileImage(image: ProfileImage, png: string | undefined): Promise<Profile> {
   db.profile[`${image}Url`] = png && `data:image/png;base64,${png}`;
+  return getProfile();
+}
+
+/** Choisit le modèle ou la couleur des quittances ; ce qui est absent ne change pas. */
+export async function setReceiptDesign(design: Pick<Profile, 'receiptStyle' | 'receiptColor'>): Promise<Profile> {
+  Object.assign(db.profile, design);
   return getProfile();
 }
 
