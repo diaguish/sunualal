@@ -8,7 +8,7 @@ import { Button, Card } from '@/components/ui';
 import { APP_NAME } from '@/constants/app';
 import * as api from '@/data/api';
 import { PAYMENT_METHOD_LABELS, remainingAmount } from '@/domain/rent';
-import { buildLeaseOptions, monthLabel, receiptMessage, unitLabel, whatsappUrl } from '@/features/argent/payment';
+import { buildLeaseOption, monthLabel, receiptMessage, unitLabel, whatsappUrl } from '@/features/argent/payment';
 import { buildReceiptViews, ReceiptView } from '@/features/argent/receipts';
 import { shareReceiptPdf } from '@/features/argent/share-receipt';
 import { useData } from '@/hooks/use-data';
@@ -37,7 +37,7 @@ export default function PaiementEnregistreScreen() {
     const parts = payments.filter((p) => ids.includes(p.id)).sort((a, b) => a.period.localeCompare(b.period));
     const lease = leases.find((l) => l.id === parts[0]?.leaseId);
     if (!lease) return undefined;
-    const option = buildLeaseOptions([lease], tenants, units, properties, payments, period, today)[0];
+    const option = buildLeaseOption(lease, tenants, units, properties, payments, period, today);
     const views = buildReceiptViews(
       receipts.filter((r) => ids.includes(r.paymentId)),
       payments,
@@ -97,7 +97,8 @@ export default function PaiementEnregistreScreen() {
   const sharePdf = async (view: ReceiptView) => {
     setSharingId(view.receipt.id);
     try {
-      await shareReceiptPdf(view, APP_NAME);
+      // Demandé à chaque fois : les adresses du logo et de la signature expirent.
+      await shareReceiptPdf(view, APP_NAME, await api.getProfile());
     } catch {
       Alert.alert('PDF indisponible', 'La quittance n’a pas pu être générée. Réessayez.');
     } finally {

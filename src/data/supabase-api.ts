@@ -238,6 +238,11 @@ export async function setProfileImage(image: ProfileImage, png: string | undefin
   return getProfile();
 }
 
+/** Efface définitivement toutes les données du compte connecté, et de lui seul. Garde le compte et le profil. */
+export async function eraseAllData(): Promise<void> {
+  rows(await db().rpc('erase_my_data'));
+}
+
 // ——— Contexte : la vraie date du jour ———
 
 /** Date du jour sur le téléphone, au format `YYYY-MM-DD`. */

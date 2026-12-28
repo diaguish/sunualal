@@ -13,6 +13,7 @@ import { UnitGrid } from '@/features/patrimoine/UnitGrid';
 import { UnitSheet } from '@/features/patrimoine/UnitSheet';
 import { buildUnitViews, UnitView } from '@/features/patrimoine/units';
 import { useReloadOnFocus } from '@/features/patrimoine/use-reload-on-focus';
+import { useNotificationCount } from '@/features/notifications/use-notification-count';
 import { useData } from '@/hooks/use-data';
 import { colors, spacing, typography } from '@/theme';
 
@@ -35,6 +36,7 @@ export default function ImmeublesScreen() {
     return { today, period, properties, views, payments, tenants: buildTenantChoices(tenants, views) };
   }, []);
   useReloadOnFocus(reload);
+  const notificationCount = useNotificationCount();
 
   // Le bien affiché est dans l'adresse : Accueil et les pastilles passent par le même chemin.
   const { bien } = useLocalSearchParams<{ bien?: string }>();
@@ -61,7 +63,7 @@ export default function ImmeublesScreen() {
 
   return (
     <Screen>
-      <AppHeader notificationCount={6} />
+      <AppHeader notificationCount={notificationCount} />
 
       <View style={styles.titleRow}>
         <Text style={[typography.title, styles.text]}>Immeubles</Text>

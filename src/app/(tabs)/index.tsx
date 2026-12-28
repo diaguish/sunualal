@@ -14,6 +14,7 @@ import { PropertyCard } from '@/features/patrimoine/PropertyCard';
 import { buildTenantEntries } from '@/features/patrimoine/tenants';
 import { buildUnitViews } from '@/features/patrimoine/units';
 import { useReloadOnFocus } from '@/features/patrimoine/use-reload-on-focus';
+import { useNotificationCount } from '@/features/notifications/use-notification-count';
 import { useData } from '@/hooks/use-data';
 import { colors, radius, spacing, typography } from '@/theme';
 import { formatAmount, formatPeriod } from '@/utils/format';
@@ -50,6 +51,7 @@ export default function AccueilScreen() {
     };
   }, []);
   useReloadOnFocus(reload);
+  const notificationCount = useNotificationCount();
 
   // Premier passage après une inscription : on propose le nom et le logo.
   useEffect(() => {
@@ -62,7 +64,7 @@ export default function AccueilScreen() {
     <View style={styles.root}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <SafeAreaView edges={['top']} style={styles.hero}>
-          <AppHeader variant="dark" subtitle="Gestion locative" notificationCount={6} />
+          <AppHeader variant="dark" subtitle="Gestion locative" notificationCount={notificationCount} />
           <Text style={[typography.overline, styles.heroMuted]}>
             Tableau de bord · {data ? formatPeriod(data.period) : '…'}
           </Text>

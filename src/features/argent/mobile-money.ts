@@ -1,5 +1,5 @@
 import { daysLate, dueDate } from '@/domain/rent';
-import type { Payment } from '@/types/models';
+import type { Payment, Profile } from '@/types/models';
 import { formatDate, formatFCFA, formatPeriod } from '@/utils/format';
 
 import { LeaseOption, unitLabel } from './payment';
@@ -59,7 +59,11 @@ const ofPeriod = (period: string) => {
 };
 
 /** Message de demande de paiement, poli et factuel ; le ton ferme est réservé aux Relances. */
-export function paymentRequestMessage(option: LeaseOption, period: string, today: string): string {
+export function paymentRequestMessage(option: LeaseOption, period: string, today: string, profile: Pick<Profile, 'waveNumber' | 'orangeMoneyNumber'>): string {
+  const numbers = [
+    profile.waveNumber && `Wave au ${profile.waveNumber}`,
+    profile.orangeMoneyNumber && `Orange Money au ${profile.orangeMoneyNumber}`,
+  ].filter(Boolean);
   const firstName = option.tenant?.fullName.split(' ')[0] ?? '';
   const due = dueDate(option.lease, period);
   const late = daysLate(option.lease, period, today);
@@ -71,7 +75,7 @@ export function paymentRequestMessage(option: LeaseOption, period: string, today
       : `Votre loyer ${place} de ${formatFCFA(option.remaining)} est à régler.`,
     // formatDate se termine déjà par un point (« 5 oct. ») : pas de point en plus.
     late > 0 ? `L’échéance était le ${formatDate(due)}` : `L’échéance est le ${formatDate(due)}`,
-    'Vous pouvez payer par Wave ou Orange Money, puis m’envoyer la référence de la transaction ici.',
+    `Vous pouvez payer par ${numbers.length > 0 ? numbers.join(' ou ') : 'Wave ou Orange Money'}, puis m’envoyer la référence de la transaction ici.`,
     'Merci !',
   ].join('\n');
 }

@@ -1,5 +1,6 @@
 import { colors } from '@/theme';
 import { PAYMENT_METHOD_LABELS } from '@/domain/rent';
+import type { Profile } from '@/types/models';
 import { formatDate, formatFCFA } from '@/utils/format';
 
 import { ofPeriod, receiptPlace, ReceiptView } from './receipts';
@@ -17,9 +18,12 @@ const escape = (text: string) =>
 
 /**
  * Page HTML de la quittance, convertie en PDF par expo-print.
+ * Le nom, le logo et la signature viennent du profil ; ce qui manque n’est pas affiché.
  * Un paiement qui ne solde pas le mois donne un « reçu d'acompte », qui ne vaut pas quittance.
  */
-export function receiptHtml(view: ReceiptView, appName: string): string {
+export function receiptHtml(view: ReceiptView, appName: string, profile: Profile): string {
+  const landlord = profile.fullName ? escape(profile.fullName) : undefined;
+  const image = (url: string | undefined, name: string) => (url ? `<img class="${name}" src="${escape(url)}" alt="" />` : '');
   const { receipt, payment, lease, tenant, property } = view;
   const tenantName = escape(tenant?.fullName ?? '—');
   const place = escape([receiptPlace(view), property?.address].filter(Boolean).join(', '));
@@ -27,10 +31,10 @@ export function receiptHtml(view: ReceiptView, appName: string): string {
   const method = `${PAYMENT_METHOD_LABELS[payment.method]}${payment.reference ? ` · réf. ${escape(payment.reference)}` : ''}`;
 
   const statement = view.partial
-    ? `Le bailleur reconnaît avoir reçu de <b>${tenantName}</b> la somme de <b>${formatFCFA(payment.amount)}</b>
+    ? `${landlord ? `<b>${landlord}</b>, bailleur,` : 'Le bailleur'} reconnaît avoir reçu de <b>${tenantName}</b> la somme de <b>${formatFCFA(payment.amount)}</b>
        à titre d’acompte sur le loyer ${period} du logement ci-dessus.
        Ce reçu ne vaut pas quittance : il reste <b>${formatFCFA(view.remaining)}</b> à régler sur ce mois.`
-    : `Le bailleur reconnaît avoir reçu de <b>${tenantName}</b> la somme de <b>${formatFCFA(payment.amount)}</b>
+    : `${landlord ? `<b>${landlord}</b>, bailleur,` : 'Le bailleur'} reconnaît avoir reçu de <b>${tenantName}</b> la somme de <b>${formatFCFA(payment.amount)}</b>
        au titre du loyer ${period} du logement ci-dessus, et lui en donne quittance, sous réserve de tous ses droits.`;
 
   return `<!DOCTYPE html>
@@ -46,6 +50,8 @@ export function receiptHtml(view: ReceiptView, appName: string): string {
   .top { display: flex; justify-content: space-between; align-items: flex-start;
          border-bottom: 3px solid ${colors.primary}; padding-bottom: 16px; }
   .brand { font-size: 18px; font-weight: 700; color: ${colors.primary}; }
+  .logo { display: block; max-width: 160px; max-height: 64px; margin-bottom: 8px; }
+  .signature { display: block; max-width: 180px; max-height: 70px; margin-top: 8px; }
   .kind { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: ${colors.textMuted}; }
   .number { font-size: 22px; font-weight: 700; margin-top: 4px; }
   .right { text-align: right; }
@@ -64,7 +70,8 @@ export function receiptHtml(view: ReceiptView, appName: string): string {
 <body>
   <div class="top">
     <div>
-      <div class="brand">${escape(appName)}</div>
+      ${image(profile.logoUrl, 'logo')}
+      <div class="brand">${landlord ?? escape(appName)}</div>
       <div class="kind">${view.partial ? 'Reçu d’acompte' : 'Quittance de loyer'}</div>
       <div class="number">${escape(receipt.number)}</div>
     </div>
@@ -72,6 +79,7 @@ export function receiptHtml(view: ReceiptView, appName: string): string {
   </div>
 
   <table>
+    ${landlord ? `<tr><td class="label">Bailleur</td><td>${landlord}</td></tr>` : ''}
     <tr><td class="label">Locataire</td><td>${tenantName}</td></tr>
     <tr><td class="label">Logement</td><td>${place}</td></tr>
     <tr><td class="label">Période</td><td>Loyer ${period}</td></tr>
@@ -89,7 +97,7 @@ export function receiptHtml(view: ReceiptView, appName: string): string {
   <p class="statement">${statement}</p>
 
   <div class="sign">
-    <div>Le bailleur</div>
+    <div>Le bailleur${landlord ? `<br />${landlord}` : ''}${image(profile.signatureUrl, 'signature')}</div>
     <div>Fait le ${formatDate(receipt.issuedAt, true)}</div>
   </div>
 

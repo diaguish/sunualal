@@ -1,8 +1,10 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Button, Card, Screen } from '@/components/ui';
 import * as api from '@/data/api';
+import { EraseData } from '@/features/espace/EraseData';
 import { parseProfileForm, ProfileFormErrors, ProfileFormValues } from '@/features/espace/profile-form';
 import { ProfileImageCard } from '@/features/espace/ProfileImageCard';
 import { FormField } from '@/features/patrimoine/FormField';
@@ -26,6 +28,12 @@ export default function ParametresScreen() {
     </Screen>
   );
 }
+
+const onErased = () => {
+  Alert.alert('Données effacées', 'Vous pouvez repartir de zéro en ajoutant un bien.');
+  // Accueil et la pastille des notifications se rechargent en revenant dessus.
+  router.navigate('/');
+};
 
 function ProfileEditor({ initial }: { initial: Profile }) {
   const [profile, setProfile] = useState(initial);
@@ -130,6 +138,7 @@ function ProfileEditor({ initial }: { initial: Profile }) {
           url={profile.signatureUrl}
           onChange={changeImage('signature')}
         />
+        <EraseData onErased={onErased} />
       </ScrollView>
     </Screen>
   );

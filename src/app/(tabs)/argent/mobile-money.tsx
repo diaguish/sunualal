@@ -23,7 +23,7 @@ import { colors, typography } from '@/theme';
  */
 export default function MobileMoneyScreen() {
   const { data, reload } = useData(async () => {
-    const [today, period, leases, tenants, units, properties, payments] = await Promise.all([
+    const [today, period, leases, tenants, units, properties, payments, profile] = await Promise.all([
       api.getToday(),
       api.getCurrentPeriod(),
       api.listLeases(),
@@ -31,11 +31,13 @@ export default function MobileMoneyScreen() {
       api.listUnits(),
       api.listProperties(),
       api.listPayments(),
+      api.getProfile(),
     ]);
     const options = buildLeaseOptions(leases, tenants, units, properties, payments, period, today);
     return {
       today,
       period,
+      profile,
       summary: summarizeMobileMoney(payments, period),
       received: listMobileMoneyPayments(payments, options, period),
       candidates: requestCandidates(options),
@@ -49,8 +51,9 @@ export default function MobileMoneyScreen() {
 
   const request = async (option: LeaseOption) => {
     if (!data || !option.tenant) return;
+    const message = paymentRequestMessage(option, data.period, data.today, data.profile);
     try {
-      await Linking.openURL(whatsappUrl(option.tenant.phone, paymentRequestMessage(option, data.period, data.today)));
+      await Linking.openURL(whatsappUrl(option.tenant.phone, message));
       setRequested((ids) => (ids.includes(option.lease.id) ? ids : [...ids, option.lease.id]));
     } catch {
       Alert.alert('WhatsApp indisponible', 'Impossible d’ouvrir WhatsApp sur cet appareil.');
