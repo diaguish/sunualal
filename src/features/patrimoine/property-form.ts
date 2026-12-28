@@ -1,6 +1,6 @@
 import type { Property, PropertyType } from '@/types/models';
 
-import { parseAmountInput } from './tenant-form';
+import { clean, LotErrors, LotInput, LotValues, parseLot, parseRent } from './lot-form';
 
 const MAX_UNITS = 50;
 
@@ -65,14 +65,44 @@ export interface PropertyFormValues {
 
 export type PropertyFormErrors = Partial<Record<keyof PropertyFormValues, string>>;
 
+/** Nombre de lots à détailler ; 0 tant que le nombre saisi n'est pas valable. */
+export function lotCount(type: PropertyType, countText: string): number {
+  if (!PROPERTY_FORMS[type].countLabel) return 1;
+  const count = Number(countText);
+  return Number.isInteger(count) && count >= 1 && count <= MAX_UNITS ? count : 0;
+}
+
+/**
+ * Les lots tels qu'affichés : le nom par défaut (« Chambre 1 ») tant que l'utilisateur ne l'a pas changé.
+ * `edits` garde les modifications par position, pour ne rien perdre si le nombre de lots change.
+ * `description` : type de logement habituel, pour les lots dont on n'a pas choisi le type.
+ */
+export function buildLots(
+  type: PropertyType,
+  count: number,
+  edits: Record<number, Partial<LotValues>>,
+  description = '',
+): LotValues[] {
+  const { countLabel, unitName } = PROPERTY_FORMS[type];
+  return Array.from({ length: count }, (_, i) => ({
+    label: countLabel ? `${unitName} ${i + 1}` : unitName,
+    floor: '',
+    description,
+    rent: '',
+    ...edits[i],
+  }));
+}
+
 /** Vérifie la saisie : soit les erreurs à afficher, soit le bien et ses lots à créer. */
 export function parsePropertyForm(
   type: PropertyType,
   values: PropertyFormValues,
-): { errors: PropertyFormErrors } | { property: Omit<Property, 'id'>; unitLabels: string[]; rent: number } {
-  const { countLabel, unitName } = PROPERTY_FORMS[type];
+  lots: LotValues[],
+):
+  | { errors: PropertyFormErrors; lotErrors: Record<number, LotErrors> }
+  | { property: Omit<Property, 'id'>; lots: LotInput[] } {
   const errors: PropertyFormErrors = {};
-  const clean = (text: string) => text.trim().replace(/\s+/g, ' ');
+  const lotErrors: Record<number, LotErrors> = {};
 
   const name = clean(values.name);
   if (!name) errors.name = 'Indiquez le nom du bien.';
@@ -80,13 +110,28 @@ export function parsePropertyForm(
   const address = clean(values.address);
   if (!address) errors.address = "Indiquez l'adresse du bien.";
 
-  const count = countLabel ? Number(values.count) : 1;
-  if (!Number.isInteger(count) || count < 1 || count > MAX_UNITS) errors.count = `Entre 1 et ${MAX_UNITS}.`;
+  if (lotCount(type, values.count) === 0) errors.count = `Entre 1 et ${MAX_UNITS}.`;
 
-  const rent = parseAmountInput(values.rent);
-  if (!Number.isInteger(rent) || rent <= 0) errors.rent = 'Indiquez le loyer en FCFA, sans centimes.';
+  const defaultRent = values.rent.trim();
+  if (defaultRent && parseRent(defaultRent) === undefined) errors.rent = 'Indiquez le loyer en FCFA, sans centimes.';
 
-  if (Object.keys(errors).length > 0) return { errors };
-  const unitLabels = countLabel ? Array.from({ length: count }, (_, i) => `${unitName} ${i + 1}`) : [unitName];
-  return { property: { name, address, type }, unitLabels, rent };
+  const parsedLots: LotInput[] = [];
+  lots.forEach((lot, i) => {
+    const otherLabels = lots.filter((_, other) => other !== i).map((other) => other.label);
+    const blankRent = !lot.rent.trim();
+    // Sans loyer propre au lot, c'est le loyer habituel qui s'applique : l'erreur va sur ce champ.
+    if (blankRent && !defaultRent) errors.rent = 'Indiquez le loyer habituel, ou celui de chaque lot.';
+    const parsed = parseLot({ ...lot, rent: blankRent ? defaultRent : lot.rent }, otherLabels);
+    if ('lot' in parsed) parsedLots.push(parsed.lot);
+    else {
+      const { label, rent } = parsed.errors;
+      const shown = { label, rent: blankRent ? undefined : rent };
+      if (label || shown.rent) lotErrors[i] = shown;
+    }
+  });
+
+  if (Object.keys(errors).length > 0 || Object.keys(lotErrors).length > 0 || parsedLots.length !== lots.length) {
+    return { errors, lotErrors };
+  }
+  return { property: { name, address, type }, lots: parsedLots };
 }
