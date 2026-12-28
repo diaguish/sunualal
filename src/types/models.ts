@@ -46,6 +46,8 @@ export interface Lease {
   dueDay: number; // jour du mois où le loyer est dû (1–28)
   startDate: string;
   endDate: string;
+  /** Jour du départ. Absent tant que le locataire occupe le lot, même si `endDate` est passée. */
+  endedOn?: string;
 }
 
 export type PaymentMethod = 'wave' | 'orange_money' | 'especes' | 'virement';

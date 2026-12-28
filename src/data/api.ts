@@ -47,6 +47,11 @@ export const {
   createProperty,
   createTenant,
   createLease,
+  updateProperty,
+  deleteProperty,
+  updateTenant,
+  deleteTenant,
+  endLease,
   // Argent
   listPayments,
   listReceipts,
