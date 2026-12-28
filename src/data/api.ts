@@ -39,6 +39,8 @@ export const {
   listProperties,
   getProperty,
   listUnits,
+  createUnits,
+  updateUnit,
   listTenants,
   getTenant,
   listLeases,
