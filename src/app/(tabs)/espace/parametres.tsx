@@ -4,15 +4,17 @@ import { Alert, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Button, Card, Screen } from '@/components/ui';
 import * as api from '@/data/api';
+import { ContactFields } from '@/features/espace/ContactFields';
 import { EraseData } from '@/features/espace/EraseData';
-import { parseProfileForm, ProfileFormErrors, ProfileFormValues } from '@/features/espace/profile-form';
+import { parseProfileForm, ProfileFormErrors, profileFormValues, ProfileFormValues } from '@/features/espace/profile-form';
 import { ProfileImageCard } from '@/features/espace/ProfileImageCard';
 import { FormField } from '@/features/patrimoine/FormField';
+import { ReceiptDesignCard } from '@/features/quittances/ReceiptDesignCard';
 import { useData } from '@/hooks/use-data';
 import { colors, spacing, typography } from '@/theme';
 import type { Profile, ProfileImage } from '@/types/models';
 
-/** Profil du propriétaire : nom, numéros Wave et Orange Money, logo et signature. Maquette : « Paramètres ». */
+/** Profil du propriétaire : coordonnées, numéros Wave et Orange Money, logo, signature et modèle de quittance. Maquette : « Paramètres ». */
 export default function ParametresScreen() {
   const { data, loading, error, reload } = useData(() => api.getProfile(), []);
 
@@ -37,11 +39,7 @@ const onErased = () => {
 
 function ProfileEditor({ initial }: { initial: Profile }) {
   const [profile, setProfile] = useState(initial);
-  const [values, setValues] = useState<ProfileFormValues>({
-    fullName: initial.fullName,
-    waveNumber: initial.waveNumber ?? '',
-    orangeMoneyNumber: initial.orangeMoneyNumber ?? '',
-  });
+  const [values, setValues] = useState(() => profileFormValues(initial));
   const [errors, setErrors] = useState<ProfileFormErrors>({});
   const [status, setStatus] = useState<'saving' | 'saved' | 'failed'>();
 
@@ -63,11 +61,7 @@ function ProfileEditor({ initial }: { initial: Profile }) {
       const saved = await api.updateProfile(parsed.profile);
       setProfile(saved);
       // Les numéros reviennent mis en forme : « 771234567 » devient « +221 77 123 45 67 ».
-      setValues({
-        fullName: saved.fullName,
-        waveNumber: saved.waveNumber ?? '',
-        orangeMoneyNumber: saved.orangeMoneyNumber ?? '',
-      });
+      setValues(profileFormValues(saved));
       setStatus('saved');
     } catch {
       setStatus('failed');
@@ -89,15 +83,7 @@ function ProfileEditor({ initial }: { initial: Profile }) {
         </Text>
 
         <Card style={styles.card}>
-          <FormField
-            label="Votre nom, ou celui de votre agence"
-            value={values.fullName}
-            onChangeText={set('fullName')}
-            placeholder="Mame Diop"
-            autoCapitalize="words"
-            autoComplete="name"
-            error={errors.fullName}
-          />
+          <ContactFields values={values} errors={errors} onChange={set} />
           <FormField
             label="Numéro Wave"
             value={values.waveNumber}
@@ -133,10 +119,14 @@ function ProfileEditor({ initial }: { initial: Profile }) {
           onChange={changeImage('logo')}
         />
         <ProfileImageCard
-          title="Signature"
-          hint="Signez sur une feuille blanche, prenez-la en photo de près, puis choisissez la photo ici."
+          title="Signature ou cachet"
+          hint="Signez ou tamponnez une feuille blanche, prenez-la en photo de près, puis choisissez la photo ici."
           url={profile.signatureUrl}
           onChange={changeImage('signature')}
+        />
+        <ReceiptDesignCard
+          profile={{ ...profile, fullName: values.fullName, address: values.address, phone: values.phone }}
+          onDesign={(design) => setProfile((p) => ({ ...p, ...design }))}
         />
         <EraseData onErased={onErased} />
       </ScrollView>
