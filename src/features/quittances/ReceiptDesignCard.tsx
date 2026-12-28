@@ -7,12 +7,14 @@ import { APP_NAME } from '@/constants/app';
 import * as api from '@/data/api';
 import { A4 } from '@/features/argent/receipt-pdf';
 import { ChoiceChips } from '@/features/argent/ChoiceChips';
-import { colors, radius, receiptColors, spacing, typography } from '@/theme';
+import { colors, radius, ReceiptColor, receiptColors, spacing, typography } from '@/theme';
 import type { Profile } from '@/types/models';
 
-import { RECEIPT_COLORS, RECEIPT_STYLES, receiptDocumentHtml } from './receipt-template';
+import { RECEIPT_COLOR_LABELS, RECEIPT_STYLES, receiptDocumentHtml } from './receipt-template';
 import { ReceiptPreview } from './ReceiptPreview';
 import { SAMPLE_RECEIPT } from './sample-receipt';
+
+const COLOR_KEYS = Object.keys(receiptColors) as ReceiptColor[];
 
 type Design = Pick<Profile, 'receiptStyle' | 'receiptColor'>;
 
@@ -52,14 +54,14 @@ export function ReceiptDesignCard({ profile, onDesign }: ReceiptDesignCardProps)
       </View>
       <ChoiceChips options={RECEIPT_STYLES} value={style} onChange={(receiptStyle) => choose({ receiptStyle })} />
 
-      <Text style={[typography.bodyStrong, styles.text]}>Couleur</Text>
+      <Text style={[typography.bodyStrong, styles.text]}>Couleur : {RECEIPT_COLOR_LABELS[color] ?? RECEIPT_COLOR_LABELS.vert}</Text>
       <View style={styles.colors}>
-        {RECEIPT_COLORS.map(({ key, label }) => (
+        {COLOR_KEYS.map((key) => (
           <Pressable
             key={key}
             onPress={() => choose({ receiptColor: key })}
             accessibilityRole="radio"
-            accessibilityLabel={label}
+            accessibilityLabel={RECEIPT_COLOR_LABELS[key]}
             accessibilityState={{ selected: key === color, checked: key === color }}
             style={[styles.ring, key === color && { borderColor: receiptColors[key].main }]}>
             <View style={[styles.dot, { backgroundColor: receiptColors[key].main }]} />
