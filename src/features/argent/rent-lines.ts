@@ -1,7 +1,7 @@
 import { PAYMENT_METHOD_LABELS, RENT_STATUS_LABELS } from '@/domain/rent';
 import type { Payment, RentStatus } from '@/types/models';
 
-import { LeaseOption, unitLabel } from './payment';
+import { leftBeforeDue, LeaseOption, unitLabel } from './payment';
 
 /** Une ligne de l'écran Paiements : un loyer du mois avec ses règlements. */
 export interface RentLine extends LeaseOption {
@@ -11,8 +11,9 @@ export interface RentLine extends LeaseOption {
   pendingPayment?: Payment;
 }
 
+/** Les loyers du mois ; les anciens loyers d'un locataire parti sont dans Reliquats. */
 export function buildRentLines(options: LeaseOption[], payments: Payment[], period: string): RentLine[] {
-  return options.map((option) => {
+  return options.filter((o) => !leftBeforeDue(o.lease, period)).map((option) => {
     const own = payments
       .filter((p) => p.leaseId === option.lease.id && p.period === period)
       .sort((a, b) => b.paidAt.localeCompare(a.paidAt));

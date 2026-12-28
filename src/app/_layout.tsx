@@ -10,6 +10,7 @@ import { colors } from '@/theme';
  * - (tabs) : les 4 onglets + Mon espace
  * - lot : modifier un lot
  * - ajouter-bien, paiement, notifications : écrans qui s'ouvrent par-dessus (modales)
+ * - bienvenue : nom et logo, proposés une fois après l'inscription
  * - connexion, inscription, mot-de-passe-oublie : seuls écrans accessibles sans être connecté
  *   (avec les données fictives, on est connecté au démarrage : ils apparaissent après une déconnexion)
  * - locataire, bien : modifier, supprimer, terminer un bail
@@ -29,6 +30,7 @@ export default function RootLayout() {
         }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="bienvenue" />
           <Stack.Screen name="ajouter-bien" options={{ presentation: 'modal' }} />
           <Stack.Screen name="paiement" options={{ presentation: 'modal' }} />
           <Stack.Screen name="lot/[id]" />

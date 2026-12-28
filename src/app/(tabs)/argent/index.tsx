@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, Screen } from '@/components/ui';
 import * as api from '@/data/api';
@@ -16,6 +16,7 @@ import {
   PaymentFilter,
 } from '@/features/argent/rent-lines';
 import { StatusFilter } from '@/features/argent/StatusFilter';
+import { refreshNotificationCount } from '@/features/notifications/use-notification-count';
 import { useReloadOnFocus } from '@/features/patrimoine/use-reload-on-focus';
 import { useData } from '@/hooks/use-data';
 import { colors, spacing, typography } from '@/theme';
@@ -50,8 +51,13 @@ export default function PaiementsScreen() {
   const month = data ? formatPeriod(data.period) : '';
 
   const confirm = async (paymentId: string) => {
-    await api.confirmPayment(paymentId);
+    try {
+      await api.confirmPayment(paymentId);
+    } catch (e) {
+      Alert.alert('Confirmation impossible', e instanceof Error ? e.message : 'Réessayez.');
+    }
     reload();
+    refreshNotificationCount();
   };
 
   const exportMonth = () =>

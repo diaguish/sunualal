@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card } from '@/components/ui';
@@ -19,22 +19,24 @@ export default function QuittanceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [sharing, setSharing] = useState(false);
 
-  const { data: view, loading } = useData(async () => {
-    const [receipts, payments, leases, tenants, units, properties] = await Promise.all([
+  const { data, loading } = useData(async () => {
+    const [receipts, payments, leases, tenants, units, properties, profile] = await Promise.all([
       api.listReceipts(),
       api.listPayments(),
       api.listLeases(),
       api.listTenants(),
       api.listUnits(),
       api.listProperties(),
+      api.getProfile(),
     ]);
-    return buildReceiptViews(receipts, payments, leases, tenants, units, properties).find((v) => v.receipt.id === id);
+    const views = buildReceiptViews(receipts, payments, leases, tenants, units, properties);
+    return { view: views.find((v) => v.receipt.id === id), profile };
   }, [id]);
 
   // Ouverte par un lien direct, il n'y a rien dessous : on revient à l'Accueil.
   const close = () => (router.canGoBack() ? router.back() : router.canDismiss() ? router.dismissAll() : router.replace('/'));
 
-  if (!view) {
+  if (!data?.view) {
     return (
       <SafeAreaView style={styles.root} edges={['bottom']}>
         <Stack.Screen options={{ title: 'Quittance' }} />
@@ -46,6 +48,7 @@ export default function QuittanceScreen() {
     );
   }
 
+  const { view, profile } = data;
   const { receipt, payment, tenant, property } = view;
   const text = receiptText(view);
 
@@ -61,7 +64,8 @@ export default function QuittanceScreen() {
   const sharePdf = async () => {
     setSharing(true);
     try {
-      await shareReceiptPdf(view, APP_NAME);
+      // Demandé à chaque fois : les adresses du logo et de la signature expirent.
+      await shareReceiptPdf(view, APP_NAME, await api.getProfile());
     } catch {
       Alert.alert('PDF indisponible', 'La quittance n’a pas pu être générée. Réessayez.');
     } finally {
@@ -74,6 +78,7 @@ export default function QuittanceScreen() {
       <Stack.Screen options={{ title: view.partial ? 'Reçu d’acompte' : 'Quittance' }} />
       <ScrollView contentContainerStyle={styles.content}>
         <Card style={styles.document}>
+          {profile.logoUrl && <Image source={{ uri: profile.logoUrl }} style={styles.logo} resizeMode="contain" />}
           <Text style={[typography.overline, styles.muted]}>
             {view.partial ? 'Reçu d’acompte' : 'Quittance de loyer'}
           </Text>
@@ -82,6 +87,7 @@ export default function QuittanceScreen() {
 
           <View style={styles.divider} />
 
+          {!!profile.fullName && <Field label="Bailleur" value={profile.fullName} />}
           <Field label="Locataire" value={tenant?.fullName ?? '—'} />
           <Field label="Logement" value={[receiptPlace(view), property?.address].filter(Boolean).join(', ')} />
           <Field label="Période" value={`Loyer ${ofPeriod(payment.period)} · ${formatFCFA(view.lease.rent)}`} />
@@ -100,6 +106,13 @@ export default function QuittanceScreen() {
               ? `Reste dû sur ce mois : ${formatFCFA(view.remaining)}`
               : 'Loyer du mois entièrement réglé'}
           </Text>
+
+          {profile.signatureUrl && (
+            <View style={styles.field}>
+              <Text style={[typography.caption, styles.muted]}>Le bailleur</Text>
+              <Image source={{ uri: profile.signatureUrl }} style={styles.signature} resizeMode="contain" />
+            </View>
+          )}
 
           <Text style={[typography.caption, styles.muted]}>Document généré par {APP_NAME}.</Text>
         </Card>
@@ -143,6 +156,8 @@ const styles = StyleSheet.create({
   document: { gap: spacing.md, borderWidth: 1, borderColor: colors.border },
   divider: { height: 1, backgroundColor: colors.border },
   field: { gap: 2 },
+  logo: { width: 140, height: 56, alignSelf: 'flex-start' },
+  signature: { width: 160, height: 64 },
   amount: { backgroundColor: colors.primarySoft, borderRadius: radius.md, padding: spacing.md, gap: 2 },
   text: { color: colors.text },
   muted: { color: colors.textMuted },

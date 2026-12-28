@@ -10,7 +10,7 @@ const ENTRIES: { title: string; subtitle: string; href: Href }[] = [
   { title: 'Relances', subtitle: 'Messages prêts à envoyer', href: '/espace/relances' },
   { title: 'Dépenses', subtitle: 'Suivre ce que coûtent vos biens', href: '/espace/depenses' },
   { title: 'Documents', subtitle: 'Baux, états des lieux, reçus', href: '/espace/documents' },
-  { title: 'Paramètres', subtitle: 'Compte, modes de paiement, messages', href: '/espace/parametres' },
+  { title: 'Paramètres', subtitle: 'Nom, logo, signature, Wave et Orange Money', href: '/espace/parametres' },
 ];
 
 /** Maquette : « Mon espace ». */

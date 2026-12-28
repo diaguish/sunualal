@@ -6,6 +6,7 @@ import * as api from '@/data/api';
 import { AccountScreen } from '@/features/comptes/AccountScreen';
 import { LinkButton } from '@/features/comptes/LinkButton';
 import { useAccountForm } from '@/features/comptes/use-account-form';
+import { setWelcomePending } from '@/features/comptes/welcome';
 import { FormField } from '@/features/patrimoine/FormField';
 
 /**
@@ -17,13 +18,27 @@ export default function InscriptionScreen() {
   const { values, errors, formError, notice, setNotice, sending, set, run } = useAccountForm(aConfirmer);
   const [step, setStep] = useState<'compte' | 'code'>(aConfirmer ? 'code' : 'compte');
 
+  /** La connexion ouvre aussitôt l'Accueil : on lui annonce avant qu'il s'agit d'un nouveau compte. */
+  const asNewAccount = async <T,>(action: () => Promise<T>): Promise<T> => {
+    setWelcomePending(true);
+    try {
+      return await action();
+    } catch (e) {
+      setWelcomePending(false);
+      throw e;
+    }
+  };
+
   const create = () =>
     run(['email', 'password', 'confirmation'], async () => {
-      const { needsCode } = await api.signUp(values.email, values.password);
-      if (needsCode) setStep('code');
+      const { needsCode } = await asNewAccount(() => api.signUp(values.email, values.password));
+      if (needsCode) {
+        setWelcomePending(false);
+        setStep('code');
+      }
     });
 
-  const confirm = () => run(['code'], () => api.confirmSignUp(values.email, values.code));
+  const confirm = () => run(['code'], () => asNewAccount(() => api.confirmSignUp(values.email, values.code)));
 
   const resend = () =>
     run([], async () => {
