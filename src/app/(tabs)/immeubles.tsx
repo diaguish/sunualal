@@ -5,8 +5,10 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppHeader, Button, Card, Screen } from '@/components/ui';
 import * as api from '@/data/api';
 import { paidAmount } from '@/domain/rent';
+import { AddTenantForm } from '@/features/patrimoine/AddTenantForm';
 import { FilterChip } from '@/features/patrimoine/FilterChip';
 import { PropertyStats } from '@/features/patrimoine/PropertyStats';
+import { buildTenantChoices } from '@/features/patrimoine/tenants';
 import { UnitGrid } from '@/features/patrimoine/UnitGrid';
 import { UnitSheet } from '@/features/patrimoine/UnitSheet';
 import { buildUnitViews, UnitView } from '@/features/patrimoine/units';
@@ -29,13 +31,27 @@ export default function ImmeublesScreen() {
       api.listTenants(),
       api.listPayments(),
     ]);
-    return { period, properties, views: buildUnitViews(units, leases, tenants, payments, period, today), payments };
+    const views = buildUnitViews(units, leases, tenants, payments, period, today);
+    return { today, period, properties, views, payments, tenants: buildTenantChoices(tenants, views) };
   }, []);
   useReloadOnFocus(reload);
 
   // Le bien affiché est dans l'adresse : Accueil et les pastilles passent par le même chemin.
   const { bien } = useLocalSearchParams<{ bien?: string }>();
   const [openUnit, setOpenUnit] = useState<UnitView>();
+  // Lot libre qu'on est en train de louer.
+  const [renting, setRenting] = useState<UnitView>();
+
+  const rent = (view: UnitView) => {
+    setOpenUnit(undefined);
+    // Sur iPhone, une fenêtre ne peut pas s'ouvrir pendant que la fiche se ferme : on attend la fin de l'animation.
+    setTimeout(() => setRenting(view), 600);
+  };
+
+  const closeRenting = () => {
+    setRenting(undefined);
+    reload();
+  };
 
   const property = data?.properties.find((p) => p.id === bien) ?? data?.properties[0];
   const views = data && property ? data.views.filter((v) => v.unit.propertyId === property.id) : [];
@@ -72,7 +88,21 @@ export default function ImmeublesScreen() {
             <UnitGrid units={views} onSelect={setOpenUnit} />
           </Card>
 
-          <UnitSheet property={property} period={data.period} view={openUnit} onClose={() => setOpenUnit(undefined)} />
+          <UnitSheet
+            property={property}
+            period={data.period}
+            view={openUnit}
+            onClose={() => setOpenUnit(undefined)}
+            onRent={rent}
+          />
+          <AddTenantForm
+            visible={!!renting}
+            today={data.today}
+            freeUnits={renting ? [{ view: renting, propertyName: property.name }] : []}
+            tenants={data.tenants}
+            onClose={closeRenting}
+            onSaved={closeRenting}
+          />
         </>
       )}
     </Screen>

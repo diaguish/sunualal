@@ -1,26 +1,42 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui';
+import * as api from '@/data/api';
+import { ChoiceChips } from '@/features/argent/ChoiceChips';
 import { colors, spacing, typography } from '@/theme';
 import type { Lease, Tenant } from '@/types/models';
 
 import { FilterChip } from './FilterChip';
 import { FormField as Field } from './FormField';
+import { TenantPicker } from './TenantPicker';
 import { defaultEndDate, isoToInput, parseTenantForm, TenantFormErrors, TenantFormValues } from './tenant-form';
+import type { TenantChoice } from './tenants';
 import type { UnitView } from './units';
+
+interface RentableUnit {
+  view: UnitView;
+  propertyName: string;
+}
 
 interface AddTenantFormProps {
   visible: boolean;
   today: string;
-  /** Lots sans bail : les seuls qu'on peut louer. */
-  freeUnits: { view: UnitView; propertyName: string }[];
+  /** Lots sans bail : les seuls qu'on peut louer. Ouvert depuis un lot, il n'y a que lui, déjà choisi. */
+  freeUnits: RentableUnit[];
+  /** Locataires déjà enregistrés, proposés quand on loue un lot précis. */
+  tenants?: TenantChoice[];
   onClose: () => void;
-  onSubmit: (tenant: Omit<Tenant, 'id'>, lease: Omit<Lease, 'id' | 'tenantId'>) => Promise<void>;
+  onSaved: (lease: Lease) => void;
 }
 
-/** Fenêtre « Ajouter un locataire » : identité, lot loué et conditions du bail. */
+const MODES: { key: TenantFormValues['mode']; label: string }[] = [
+  { key: 'nouveau', label: 'Nouveau locataire' },
+  { key: 'existant', label: 'Déjà enregistré' },
+];
+
+/** Fenêtre « Ajouter un locataire » ou « Louer » un lot : locataire, lot loué et conditions du bail. */
 export function AddTenantForm({ visible, ...props }: AddTenantFormProps) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={props.onClose}>
@@ -30,13 +46,16 @@ export function AddTenantForm({ visible, ...props }: AddTenantFormProps) {
   );
 }
 
-function FormContent({ today, freeUnits, onClose, onSubmit }: Omit<AddTenantFormProps, 'visible'>) {
+function FormContent({ today, freeUnits, tenants, onClose, onSaved }: Omit<AddTenantFormProps, 'visible'>) {
   const insets = useSafeAreaInsets();
+  const lot = tenants && freeUnits[0];
   const [values, setValues] = useState<TenantFormValues>({
+    mode: 'nouveau',
+    tenantId: undefined,
     fullName: '',
     phone: '',
-    unitId: undefined,
-    rent: '',
+    unitId: lot?.view.unit.id,
+    rent: lot ? String(lot.view.unit.rent || '') : '',
     dueDay: '5',
     startDate: isoToInput(today),
     endDate: isoToInput(defaultEndDate(today)),
@@ -44,6 +63,8 @@ function FormContent({ today, freeUnits, onClose, onSubmit }: Omit<AddTenantForm
   const [errors, setErrors] = useState<TenantFormErrors>({});
   const [saveError, setSaveError] = useState<string>();
   const [saving, setSaving] = useState(false);
+  // Locataire déjà créé par un essai interrompu avant le bail : réessayer ne doit pas le créer deux fois.
+  const created = useRef<Tenant>(undefined);
 
   const set = (key: keyof TenantFormValues) => (text: string) => {
     setValues((v) => ({ ...v, [key]: text }));
@@ -56,6 +77,14 @@ function FormContent({ today, freeUnits, onClose, onSubmit }: Omit<AddTenantForm
     setErrors((e) => ({ ...e, unitId: undefined, rent: undefined }));
   };
 
+  const tenantIdFor = async (tenant: Omit<Tenant, 'id'> | { id: string }) => {
+    if ('id' in tenant) return tenant.id;
+    const previous = created.current;
+    if (previous?.fullName === tenant.fullName && previous.phone === tenant.phone) return previous.id;
+    created.current = await api.createTenant(tenant);
+    return created.current.id;
+  };
+
   const submit = async () => {
     const parsed = parseTenantForm(values);
     if ('errors' in parsed) {
@@ -66,9 +95,17 @@ function FormContent({ today, freeUnits, onClose, onSubmit }: Omit<AddTenantForm
     setSaveError(undefined);
     setSaving(true);
     try {
-      await onSubmit(parsed.tenant, parsed.lease);
+      // Loué entre-temps depuis un autre appareil, ou par un essai dont la réponse s'est perdue.
+      const leases = await api.listLeases();
+      if (leases.some((l) => l.unitId === parsed.lease.unitId)) {
+        setSaveError('Ce lot est déjà loué. Fermez cette fenêtre pour voir sa fiche à jour.');
+        setSaving(false);
+        return;
+      }
+      const tenantId = await tenantIdFor(parsed.tenant);
+      onSaved(await api.createLease({ ...parsed.lease, tenantId }));
     } catch {
-      setSaveError("Le locataire n'a pas pu être enregistré. Réessayez.");
+      setSaveError("L'enregistrement n'a pas abouti. Réessayez.");
       setSaving(false);
     }
   };
@@ -76,7 +113,9 @@ function FormContent({ today, freeUnits, onClose, onSubmit }: Omit<AddTenantForm
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.header, { paddingTop: spacing.lg + (Platform.OS === 'ios' ? 0 : insets.top) }]}>
-        <Text style={[typography.heading, styles.text]}>Ajouter un locataire</Text>
+        <Text style={[typography.heading, styles.text, styles.title]} numberOfLines={1}>
+          {lot ? `Louer ${lot.view.unit.label}` : 'Ajouter un locataire'}
+        </Text>
         <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button">
           <Text style={[typography.bodyStrong, styles.text]}>Annuler</Text>
         </Pressable>
@@ -86,26 +125,44 @@ function FormContent({ today, freeUnits, onClose, onSubmit }: Omit<AddTenantForm
         contentContainerStyle={[styles.content, { paddingBottom: spacing.xl + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
-        <Field
-          label="Nom complet"
-          value={values.fullName}
-          onChangeText={set('fullName')}
-          placeholder="Awa Ndiaye"
-          autoCapitalize="words"
-          error={errors.fullName}
-        />
-        <Field
-          label="Téléphone"
-          value={values.phone}
-          onChangeText={set('phone')}
-          placeholder="77 123 45 67"
-          keyboardType="phone-pad"
-          error={errors.phone}
-        />
+        {tenants && tenants.length > 0 && (
+          <ChoiceChips options={MODES} value={values.mode} onChange={(mode) => setValues((v) => ({ ...v, mode }))} />
+        )}
+        {tenants && values.mode === 'existant' ? (
+          <TenantPicker
+            tenants={tenants}
+            selectedId={values.tenantId}
+            onSelect={set('tenantId')}
+            error={errors.tenantId}
+          />
+        ) : (
+          <>
+            <Field
+              label="Nom complet"
+              value={values.fullName}
+              onChangeText={set('fullName')}
+              placeholder="Awa Ndiaye"
+              autoCapitalize="words"
+              error={errors.fullName}
+            />
+            <Field
+              label="Téléphone"
+              value={values.phone}
+              onChangeText={set('phone')}
+              placeholder="77 123 45 67"
+              keyboardType="phone-pad"
+              error={errors.phone}
+            />
+          </>
+        )}
 
         <View style={styles.field}>
           <Text style={[typography.caption, styles.label]}>Lot loué</Text>
-          {freeUnits.length === 0 ? (
+          {lot ? (
+            <Text style={[typography.body, styles.text]}>
+              {[lot.propertyName, lot.view.unit.label, lot.view.unit.description].filter(Boolean).join(' · ')}
+            </Text>
+          ) : freeUnits.length === 0 ? (
             <Text style={[typography.body, styles.muted]}>Aucun lot libre pour le moment.</Text>
           ) : (
             <View style={styles.units}>
@@ -160,7 +217,7 @@ function FormContent({ today, freeUnits, onClose, onSubmit }: Omit<AddTenantForm
         </View>
 
         {saveError && <Text style={[typography.body, styles.error]}>{saveError}</Text>}
-        <Button label="Enregistrer le locataire" fullWidth disabled={saving} onPress={submit} />
+        <Button label={saving ? 'Enregistrement…' : lot ? 'Louer ce lot' : 'Enregistrer le locataire'} fullWidth disabled={saving} onPress={submit} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -177,6 +234,7 @@ const styles = StyleSheet.create({
   },
   content: { padding: spacing.lg, paddingTop: spacing.sm, gap: spacing.lg },
   text: { color: colors.text },
+  title: { flex: 1 },
   muted: { color: colors.textMuted },
   row: { flexDirection: 'row', gap: spacing.md },
   field: { flex: 1, gap: spacing.xs },
