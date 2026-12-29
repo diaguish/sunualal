@@ -4,7 +4,7 @@ import { APP_NAME } from '@/constants/app';
 import { colors, radius, receiptColors, spacing, typography } from '@/theme';
 import type { Profile } from '@/types/models';
 
-import { receiptPalette, ROW_GREY } from './receipt-colors';
+import { receiptPalette } from './receipt-colors';
 import { DetailRow, housingRows, receiptTitle, settlementRows } from './receipt-details';
 import { SAMPLE_RECEIPT } from './sample-receipt';
 
@@ -21,21 +21,21 @@ export function ReceiptPreview({ profile }: { profile: Profile }) {
   const role = [typography.caption, styles.role];
 
   const table = (rows: DetailRow[], heading?: string) => (
-    <View style={[styles.table, { borderColor: main }, band && styles.openTable]}>
+    <View style={[styles.table, { borderColor: main }, (band || plain) && styles.openTable]}>
       {heading && (
         <Text
           style={[
             typography.caption,
             styles.tableHeading,
-            { color: onMain, backgroundColor: main },
+            plain ? [styles.plainHeading, { color: title, borderColor: main }] : { color: onMain, backgroundColor: main },
           ]}>
           {heading}
         </Text>
       )}
       {rows.map(({ label, value, total }) => (
-        <View key={label} style={[styles.row, (total || !heading) && { backgroundColor: band ? colors.accentSoft : soft }, plain && [styles.plainRow, { borderColor: main }]]}>
+        <View key={label} style={[styles.row, (total || !heading) && !plain && { backgroundColor: band ? colors.accentSoft : soft }]}>
           <Text style={[typography.caption, styles.ink, styles.label, total && styles.bold]}>{label}</Text>
-          <Text style={[typography.caption, styles.ink, styles.value, total === true && styles.bold]}>{value}</Text>
+          <Text style={[typography.caption, styles.ink, styles.value, total && styles.bold]}>{value}</Text>
         </View>
       ))}
     </View>
@@ -45,7 +45,7 @@ export function ReceiptPreview({ profile }: { profile: Profile }) {
     <View
       accessibilityLabel="Aperçu de votre quittance"
       style={[styles.sheet, style === 'encadre' && [styles.framed, { borderColor: main }]]}>
-      <View style={[styles.head, band && [styles.band, { backgroundColor: main }]]}>
+      <View style={[styles.head, band && [styles.band, { backgroundColor: main }], plain && [styles.thin, { borderColor: main }]]}>
         {profile.logoUrl ? (
           <Image source={{ uri: profile.logoUrl }} style={[styles.logo, band && styles.logoOnBand]} resizeMode="contain" />
         ) : (
@@ -74,8 +74,8 @@ export function ReceiptPreview({ profile }: { profile: Profile }) {
         </View>
       </View>
 
-      {table(housingRows(SAMPLE_RECEIPT, style))}
-      {table(settlementRows(SAMPLE_RECEIPT, style), 'Détail du règlement')}
+      {table(housingRows(SAMPLE_RECEIPT))}
+      {table(settlementRows(SAMPLE_RECEIPT), 'Détail du règlement')}
 
       <View style={styles.sign}>
         {profile.signatureUrl && (
@@ -99,6 +99,7 @@ const styles = StyleSheet.create({
   },
   framed: { borderWidth: 3 },
   head: { flexDirection: 'row' },
+  thin: { borderBottomWidth: 1, paddingBottom: spacing.sm },
   band: {
     marginTop: -spacing.lg,
     marginHorizontal: -spacing.lg,
@@ -119,7 +120,7 @@ const styles = StyleSheet.create({
   table: { borderWidth: 1, borderRadius: spacing.xs, overflow: 'hidden' },
   openTable: { borderLeftWidth: 0, borderRightWidth: 0, borderRadius: 0 },
   tableHeading: { padding: spacing.xs, textAlign: 'center', fontWeight: '700' },
-  plainRow: { backgroundColor: ROW_GREY },
+  plainHeading: { borderBottomWidth: 1 },
   row: { flexDirection: 'row', gap: spacing.sm, padding: spacing.xs, borderBottomWidth: 1, borderColor: colors.border },
   label: { flex: 1 },
   value: { flex: 1 },
