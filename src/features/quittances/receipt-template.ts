@@ -1,12 +1,21 @@
 import { A4 } from '@/features/argent/receipt-pdf';
-import { ofPeriod, ReceiptView } from '@/features/argent/receipts';
+import { ofPeriod } from '@/features/argent/receipts';
 import { colors, receiptColors } from '@/theme';
 import type { Profile, ReceiptStyle } from '@/types/models';
 import { formatDate, formatFCFA } from '@/utils/format';
 
 import { amountInWords } from './amount-in-words';
-import { ReceiptPalette, receiptPalette } from './receipt-colors';
-import { DetailRow, housingRows, receiptTitle, settlementRows } from './receipt-details';
+import { ReceiptPalette, receiptPalette, ROW_GREY } from './receipt-colors';
+import {
+  DetailRow,
+  housingRows,
+  landlordCity,
+  longDate,
+  monthRange,
+  ReceiptDocument,
+  receiptTitle,
+  settlementRows,
+} from './receipt-details';
 
 export const RECEIPT_STYLES: { key: ReceiptStyle; label: string }[] = [
   { key: 'classique', label: 'Classique' },
@@ -46,7 +55,7 @@ const baseCss = ({ main, soft, onMain, title }: ReceiptPalette) => `
   .keep { margin: 10px 0 0; font-size: 9px; font-style: italic; color: ${colors.textMuted}; }
   .foot { margin: 6px 0 0; text-align: center; font-size: 10px; }`;
 
-/** L'habillage de chaque modèle : la mise en page et le contenu restent les mêmes partout. */
+/** L'habillage de chaque modèle. « Sobre » a aussi ses propres lignes et sa propre phrase. */
 const STYLE_CSS: Record<ReceiptStyle, (palette: ReceiptPalette) => string> = {
   classique: () => '',
   moderne: ({ main, onMain }) => `
@@ -57,15 +66,26 @@ const STYLE_CSS: Record<ReceiptStyle, (palette: ReceiptPalette) => string> = {
   table { border: 0; border-radius: 0; border-bottom: 2px solid ${main}; }
   td:first-child { border-right: 0; }
   .housing td, .total td { background: ${colors.accentSoft}; }`,
-  sobre: ({ main, title }) => `
-  body { font-family: 'Times New Roman', Times, serif; font-size: 13px; }
-  .top { padding-bottom: 12px; border-bottom: 1px solid ${main}; }
-  h1 { font-weight: 400; letter-spacing: 2px; }
-  table { border-width: 1px 0; border-radius: 0; }
-  th { background: none; color: ${title}; border-bottom: 1px solid ${main}; }
-  td { padding: 4px; }
-  td:first-child { border-right: 0; }
-  .housing td, .total td { background: none; }`,
+  sobre: ({ main }) => `
+  body { display: flex; flex-direction: column; min-height: ${A4.height - 10}px; padding: 50px 41px 20px; font-size: 10px; }
+  .top { min-height: 30px; }
+  .top .brand { font-size: 16px; }
+  .logo { max-width: 130px; max-height: 32px; }
+  h1 { margin-top: 6px; font-size: 24px; }
+  .parties { margin: 14px 0 12px; line-height: 1.45; }
+  .name, .statement b { font-weight: 400; }
+  td { padding: 2px 12px; background: ${ROW_GREY}; border-top-color: ${main}; }
+  td:first-child { border-right-color: ${main}; }
+  .housing td, .total td { background: ${ROW_GREY}; }
+  .settlement td:first-child { width: 64%; }
+  .settlement tbody tr:first-child td { border-top: 0; }
+  .total.label td:last-child { font-weight: 400; }
+  th { padding: 3px 12px; font-size: 10px; }
+  .statement { margin: 13px 0 20px; line-height: 1.15; }
+  .sign { width: 160px; min-height: 100px; margin: 14px 82px 0 auto; }
+  .keep { margin: auto 12px 0; padding-top: 24px; font-size: 7.5px; }
+  .foot { margin-top: 30px; }
+  .foot .brand { margin-top: 6px; }`,
   encadre: ({ main }) => `
   body { padding: 36px 48px 0; }
   body::before { content: ''; position: absolute; top: 20px; left: 20px; right: 20px; height: ${A4.height - 40}px;
@@ -80,7 +100,7 @@ const escape = (text: string) =>
 
 const tableRows = (rows: DetailRow[]) =>
   rows
-    .map(({ label, value, total }) => `<tr${total ? ' class="total"' : ''}><td>${label}</td><td>${escape(value)}</td></tr>`)
+    .map(({ label, value, total }) => `<tr${total ? ` class="total ${total === 'label' ? 'label' : ''}"` : ''}><td>${label}</td><td>${escape(value)}</td></tr>`)
     .join('');
 
 const lines = (texts: (string | undefined)[]) => texts.flatMap((text) => (text ? [`<br />${escape(text)}`] : [])).join('');
@@ -90,21 +110,37 @@ const lines = (texts: (string | undefined)[]) => texts.flatMap((text) => (text ?
  * Mêmes paramètres que `receiptHtml` (Argent), et même règle : un paiement qui ne solde pas le mois
  * donne un « reçu d'acompte », qui ne vaut pas quittance.
  */
-export function receiptDocumentHtml(view: ReceiptView, appName: string, profile: Profile): string {
+export function receiptDocumentHtml(view: ReceiptDocument, appName: string, profile: Profile): string {
   const palette = receiptPalette(profile.receiptColor);
-  const css = baseCss(palette) + (STYLE_CSS[profile.receiptStyle ?? 'classique'] ?? STYLE_CSS.classique)(palette);
+  const style = profile.receiptStyle;
+  const plain = style === 'sobre';
+  const css = baseCss(palette) + (STYLE_CSS[style ?? 'classique'] ?? STYLE_CSS.classique)(palette);
   const { receipt, payment, tenant, remaining } = view;
   const landlord = profile.fullName.trim() ? escape(profile.fullName.trim()) : undefined;
   const tenantName = escape(tenant?.fullName ?? '—');
   const image = (url: string | undefined, name: string) => (url ? `<img class="${name}" src="${escape(url)}" alt="" />` : '');
 
+  const signatory = landlord ? `Je soussigné(e) <b>${landlord}</b>, propriétaire ou bailleur` : 'Je soussigné(e), propriétaire ou bailleur';
   const received =
-    `${landlord ? `Je soussigné(e) <b>${landlord}</b>, propriétaire ou bailleur` : 'Je soussigné(e), propriétaire ou bailleur'} ` +
+    `${signatory} ` +
     `du logement désigné ci-dessus, déclare avoir reçu de <b>${tenantName}</b> la somme de <b>${formatFCFA(payment.amount)}</b> ` +
     `(${amountInWords(payment.amount)}) le ${formatDate(payment.paidAt, true)}`;
+  const sum = `${signatory} du logement désigné ci-dessus, déclare avoir reçu la somme de ${formatFCFA(payment.amount)} le ${longDate(payment.paidAt)} de ${tenantName}`;
+  const rental = `paiement du loyer pour la période de location ${monthRange(payment.period)}`;
+  const plainStatement = view.partial
+    ? `${sum}, à titre d’acompte sur le ${rental}. Ce reçu ne vaut pas quittance.`
+    : `${sum} au titre du ${rental} et lui en donne quittance, sous réserve de tous ses droits.`;
   const statement = view.partial
     ? `${received}, à titre d’acompte sur le loyer ${ofPeriod(payment.period)}. Ce reçu ne vaut pas quittance.`
     : `${received}, au titre du loyer ${ofPeriod(payment.period)}, et lui en donne quittance, sous réserve de tous mes droits.`;
+
+  const city = landlordCity(profile);
+  const made = plain
+    ? `Fait ${city ? `à ${escape(city)}, ` : ''}le ${longDate(receipt.issuedAt)}`
+    : `Fait le ${formatDate(receipt.issuedAt, true)}`;
+  const keep = plain
+    ? `${view.partial ? 'Reçu' : 'Quittance'} n° ${escape(receipt.number)}. ${view.partial ? '' : 'Cette quittance annule les reçus établis auparavant en cas de paiement partiel du loyer de cette période. '}Document à conserver par le locataire.`
+    : 'Document à conserver par le locataire.';
 
   return `<!DOCTYPE html>
 <html lang="fr">
@@ -112,7 +148,7 @@ export function receiptDocumentHtml(view: ReceiptView, appName: string, profile:
 <meta charset="utf-8" />
 <meta name="viewport" content="width=${A4.width}, initial-scale=1" />
 <style>${css}
-  .settlement tr:last-child td { color: ${remaining > 0 ? colors.late : colors.paid}; }
+${plain ? '' : `  .settlement tr:last-child td { color: ${remaining > 0 ? colors.late : colors.paid}; }`}
 </style>
 </head>
 <body>
@@ -125,20 +161,20 @@ export function receiptDocumentHtml(view: ReceiptView, appName: string, profile:
     <div class="tenant"><span class="role">Locataire :</span><br /><span class="name">${tenantName}</span>${lines([tenant?.phone && `Tél. ${tenant.phone}`])}</div>
   </div>
 
-  <table class="housing">${tableRows(housingRows(view))}</table>
+  <table class="housing">${tableRows(housingRows(view, style))}</table>
 
-  <p class="statement">${statement}</p>
+  <p class="statement">${plain ? plainStatement : statement}</p>
 
   <table class="settlement">
     <thead><tr><th colspan="2">Détail du règlement</th></tr></thead>
-    <tbody>${tableRows(settlementRows(view))}</tbody>
+    <tbody>${tableRows(settlementRows(view, style))}</tbody>
   </table>
 
-  <p class="made">Fait le ${formatDate(receipt.issuedAt, true)}</p>
+  <p class="made">${made}</p>
   <div class="sign">${image(profile.signatureUrl, 'signature')}Signature du bailleur</div>
 
-  <p class="keep">Document à conserver par le locataire.</p>
-  <p class="foot">${view.partial ? 'Reçu généré' : 'Quittance générée'} par <b>${escape(appName)}</b></p>
+  <p class="keep">${keep}</p>
+  <div class="foot">${view.partial ? 'Reçu généré' : 'Quittance générée'} par ${plain ? `${escape(appName)}<div class="brand">${escape(appName)}</div>` : `<b>${escape(appName)}</b>`}</div>
 </body>
 </html>`;
 }

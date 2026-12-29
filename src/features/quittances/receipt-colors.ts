@@ -50,6 +50,11 @@ const luminance = (rgb: Rgb) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
+const soften = (rgb: Rgb, strength: number) => toHex(rgb.map((v) => 255 - (255 - v) * strength));
+
+/** Gris très clair des lignes du modèle « Sobre ». */
+export const ROW_GREY = soften(toRgb(receiptColors.noir.main), 0.05);
+
 const contrastWithWhite = (rgb: Rgb) => 1.05 / (luminance(rgb) + 0.05);
 
 /** Un code saisi à la main : « 1f6fa8 » → « #1F6FA8 » ; `undefined` s'il n'est pas complet. */
@@ -73,7 +78,7 @@ export function receiptPalette(color: ReceiptColor | undefined): ReceiptPalette 
   while (contrastWithWhite(title) < READABLE) title = title.map((v) => Math.floor(v * 0.95));
   return {
     main: code,
-    soft: toHex(rgb.map((v) => 255 - (255 - v) * SOFT)),
+    soft: soften(rgb, SOFT),
     onMain: whiteIsBetter ? colors.textOnPrimary : receiptColors.noir.main,
     title: toHex(title),
   };

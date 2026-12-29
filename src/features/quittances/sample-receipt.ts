@@ -1,7 +1,7 @@
-import type { ReceiptView } from '@/features/argent/receipts';
+import type { ReceiptDocument } from './receipt-details';
 
 /** Quittance inventée, pour montrer un modèle avant d'avoir un vrai paiement. */
-export const SAMPLE_RECEIPT: ReceiptView = {
+export const SAMPLE_RECEIPT: ReceiptDocument = {
   receipt: { id: 'exemple', paymentId: 'exemple', number: 'Q-2026-10-0001', issuedAt: '2026-10-05' },
   payment: {
     id: 'exemple',
@@ -26,4 +26,5 @@ export const SAMPLE_RECEIPT: ReceiptView = {
   property: { id: 'exemple', name: 'Résidence Exemple', type: 'immeuble', address: 'Mermoz, Dakar' },
   partial: false,
   remaining: 0,
+  previousBalance: 0,
 };
