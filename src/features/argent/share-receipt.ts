@@ -3,9 +3,10 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
+import { receiptDocumentHtml } from '@/features/quittances/receipt-template';
 import type { Profile } from '@/types/models';
 
-import { A4, receiptFileName, receiptHtml } from './receipt-pdf';
+import { A4, receiptFileName } from './receipt-pdf';
 import type { ReceiptView } from './receipts';
 
 /**
@@ -14,7 +15,7 @@ import type { ReceiptView } from './receipts';
  * (« Enregistrer en PDF »).
  */
 export async function shareReceiptPdf(view: ReceiptView, appName: string, profile: Profile): Promise<void> {
-  const html = receiptHtml(view, appName, profile);
+  const html = receiptDocumentHtml(view, appName, profile);
   if (Platform.OS === 'web') {
     await Print.printAsync({ html });
     return;
