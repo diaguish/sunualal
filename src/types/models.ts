@@ -45,7 +45,7 @@ export interface Lease {
   rent: number;
   dueDay: number; // jour du mois où le loyer est dû (1–28)
   startDate: string;
-  endDate: string;
+  endDate: string; // fin prévue ; `NO_END_DATE` (domain/lease) si le bail n'en a pas
   /** Jour du départ. Absent tant que le locataire occupe le lot, même si `endDate` est passée. */
   endedOn?: string;
 }
