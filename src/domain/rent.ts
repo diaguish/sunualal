@@ -99,6 +99,23 @@ export function trackedPeriods(payments: Payment[], period: string): string[] {
   return [...previousPeriods(period, (y - fy) * 12 + (m - fm)), period];
 }
 
+/**
+ * Tous les paiements enregistrés en même temps que `payment` : un règlement peut couvrir plusieurs mois.
+ * La date, le mode et la référence évitent de confondre avec des paiements importés ensemble.
+ */
+export const sameSettlement = (payment: Payment, payments: Payment[]): Payment[] =>
+  payment.recordedAt === undefined
+    ? [payment]
+    : payments.filter(
+        (p) =>
+          p.leaseId === payment.leaseId &&
+          p.recordedAt === payment.recordedAt &&
+          p.paidAt === payment.paidAt &&
+          p.method === payment.method &&
+          p.reference === payment.reference &&
+          p.status === payment.status,
+      );
+
 /** Un mois de loyer pas encore entièrement réglé. */
 export interface OutstandingMonth {
   period: string;

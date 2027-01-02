@@ -12,6 +12,8 @@ export interface ReceiptView {
   property?: Property;
   /** Après ce paiement, le loyer du mois n'est toujours pas soldé : c'est un reçu, pas une quittance. */
   partial: boolean;
+  /** Paiement annulé : la quittance n'est plus valable. */
+  cancelled: boolean;
   /** Ce qui reste dû aujourd'hui sur ce mois de loyer. */
   remaining: number;
 }
@@ -34,6 +36,7 @@ export function buildReceiptViews(
       const sameMonth = payments.filter(
         (p) => p.leaseId === lease.id && p.period === payment.period && p.status === 'confirme',
       );
+      const cancelled = payment.status === 'annule';
       const paidSoFar = sameMonth
         .slice(0, sameMonth.indexOf(payment) + 1)
         .reduce((sum, p) => sum + p.amount, 0);
@@ -45,7 +48,8 @@ export function buildReceiptViews(
           tenant: tenants.find((t) => t.id === lease.tenantId),
           unit,
           property: properties.find((p) => p.id === unit?.propertyId),
-          partial: paidSoFar < lease.rent,
+          partial: !cancelled && paidSoFar < lease.rent,
+          cancelled,
           remaining: remainingAmount(lease, payment.period, payments),
         },
       ];
@@ -61,7 +65,8 @@ export interface ReceiptsSummary {
   mobileMoneyAmount: number;
 }
 
-export function summarizeReceipts(views: ReceiptView[]): ReceiptsSummary {
+export function summarizeReceipts(all: ReceiptView[]): ReceiptsSummary {
+  const views = all.filter((v) => !v.cancelled);
   return {
     count: views.length,
     amount: views.reduce((sum, v) => sum + v.payment.amount, 0),
@@ -80,6 +85,18 @@ export const ofPeriod = (period: string) => {
   const label = formatPeriod(period);
   return `${/^[aeiou]/i.test(label) ? 'd’' : 'de '}${label}`;
 };
+
+/** Prévient le locataire que des quittances déjà envoyées ne sont plus valables. */
+export function cancellationText(views: ReceiptView[]): string {
+  const numbers = views.map((v) => v.receipt.number).join(', ');
+  const name = views[0]?.tenant?.fullName;
+  return [
+    `Bonjour${name ? ` ${name}` : ''},`,
+    views.length > 1
+      ? `Les quittances n° ${numbers} ont été annulées suite à une erreur de saisie. Merci de ne pas en tenir compte.`
+      : `La quittance n° ${numbers} a été annulée suite à une erreur de saisie. Merci de ne pas en tenir compte.`,
+  ].join('\n');
+}
 
 /** Texte de la quittance, pour l'envoyer par WhatsApp ou l'enregistrer. */
 export function receiptText(view: ReceiptView): string {

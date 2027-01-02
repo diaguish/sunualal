@@ -51,7 +51,7 @@ const COLUMNS = {
   units: 'id, propertyId:property_id, label, floor, description, rent',
   tenants: 'id, fullName:full_name, phone',
   leases: 'id, unitId:unit_id, tenantId:tenant_id, rent, dueDay:due_day, startDate:start_date, endDate:end_date, endedOn:ended_on',
-  payments: 'id, leaseId:lease_id, period, amount, method, reference, status, paidAt:paid_at',
+  payments: 'id, leaseId:lease_id, period, amount, method, reference, status, paidAt:paid_at, recordedAt:created_at',
   receipts: 'id, paymentId:payment_id, number, issuedAt:issued_at',
   expenses: 'id, propertyId:property_id, unitId:unit_id, label, category, amount, date',
 } as const;
@@ -418,13 +418,15 @@ type Settlement = { payments: Payment[]; receipts: Receipt[] };
 const RETRY_MESSAGE =
   'Vérifiez votre connexion, puis réessayez. Si le paiement est déjà passé, il ne sera pas compté deux fois.';
 
+/** Erreur à afficher quand une fonction de la base refuse ou ne répond pas. */
+function failure(error: { message: string; code?: string }, retryMessage: string): Error {
+  // P0001 : refus prévu par nos fonctions, avec un message en français prêt à afficher.
+  // Sinon, souvent le réseau : on ne sait pas si l'envoi est passé, mais réessayer est sans risque.
+  return new Error(error.code === 'P0001' ? error.message : retryMessage, { cause: error });
+}
+
 function settlement({ data, error }: { data: unknown; error: { message: string; code?: string } | null }): Settlement {
-  if (error) {
-    // P0001 : refus prévu par nos fonctions, avec un message en français prêt à afficher.
-    // Sinon, souvent le réseau : on ne sait pas si l'envoi est passé, mais réessayer est sans risque.
-    const message = error.code === 'P0001' ? error.message : RETRY_MESSAGE;
-    throw new Error(message, { cause: error });
-  }
+  if (error) throw failure(error, RETRY_MESSAGE);
   const result = one<{ payments: Record<string, unknown>[]; receipts: Receipt[] }>({ data, error });
   return { payments: result.payments.map(withoutNulls) as unknown as Payment[], receipts: result.receipts };
 }
@@ -446,3 +448,9 @@ export const recordLeasePayment = async (input: SettlementInput): Promise<Settle
 /** Confirme un paiement mobile money déclaré par un locataire ; sans effet s'il l'est déjà. */
 export const confirmPayment = async (paymentId: ID): Promise<Settlement> =>
   settlement(await db().rpc('confirm_payment', { p_payment_id: paymentId, p_period: await getCurrentPeriod() }));
+
+/** Annule des paiements confirmés d'un même bail, tous ou aucun. Voir `20261228000001_annulation_paiement.sql`. */
+export async function cancelPayments(paymentIds: ID[]): Promise<void> {
+  const { error } = await db().rpc('cancel_payments', { p_payment_ids: paymentIds });
+  if (error) throw failure(error, 'Vérifiez votre connexion, puis réessayez.');
+}

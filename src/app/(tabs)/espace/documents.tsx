@@ -24,10 +24,12 @@ export default function DocumentsScreen() {
       .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))
       .slice(0, RECENT_RECEIPTS)
       .map((receipt) => {
-        const lease = leases.find((l) => l.id === payments.find((p) => p.id === receipt.paymentId)?.leaseId);
+        const payment = payments.find((p) => p.id === receipt.paymentId);
+        const lease = leases.find((l) => l.id === payment?.leaseId);
         const unit = units.find((u) => u.id === lease?.unitId);
         const property = properties.find((p) => p.id === unit?.propertyId);
-        return { receipt, place: [property?.name, unit?.label].filter(Boolean).join(' · ') };
+        const place = [property?.name, unit?.label].filter(Boolean).join(' · ');
+        return { receipt, place, cancelled: payment?.status === 'annule' };
       });
   }, []);
   useReloadOnFocus(reload);
@@ -44,11 +46,14 @@ export default function DocumentsScreen() {
           style={styles.outlined}
           onPress={() => router.push('/argent/quittances')}
         />
-        {receipts?.map(({ receipt, place }) => (
+        {receipts?.map(({ receipt, place, cancelled }) => (
           <View key={receipt.id} style={styles.row}>
             <Text style={[typography.bodyStrong, styles.text]}>{receipt.number}</Text>
             <Text style={[typography.caption, styles.muted]}>{place}</Text>
-            <Text style={[typography.caption, styles.muted]}>{formatDate(receipt.issuedAt)}</Text>
+            <Text style={[typography.caption, styles.muted]}>
+              {formatDate(receipt.issuedAt)}
+              {cancelled ? ' · annulée' : ''}
+            </Text>
           </View>
         ))}
         {receipts?.length === 0 && <Text style={[typography.body, styles.muted]}>Aucune quittance pour le moment.</Text>}

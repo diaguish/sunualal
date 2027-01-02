@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +11,8 @@ import { PAYMENT_METHOD_LABELS, remainingAmount } from '@/domain/rent';
 import { buildLeaseOption, monthLabel, receiptMessage, unitLabel, whatsappUrl } from '@/features/argent/payment';
 import { buildReceiptViews, ReceiptView } from '@/features/argent/receipts';
 import { shareReceiptPdf } from '@/features/argent/share-receipt';
+import { useClosePayment } from '@/features/argent/use-close-payment';
+import { useReloadOnFocus } from '@/features/patrimoine/use-reload-on-focus';
 import { useData } from '@/hooks/use-data';
 import { colors, radius, spacing, typography } from '@/theme';
 import { formatAmount, formatFCFA } from '@/utils/format';
@@ -22,7 +24,7 @@ import { formatAmount, formatFCFA } from '@/utils/format';
 export default function PaiementEnregistreScreen() {
   const { paymentIds } = useLocalSearchParams<{ paymentIds?: string }>();
 
-  const { data } = useData(async () => {
+  const { data, loading, reload } = useData(async () => {
     const ids = (paymentIds ?? '').split(',').filter(Boolean);
     const [today, period, payments, receipts, leases, tenants, units, properties] = await Promise.all([
       api.getToday(),
@@ -34,7 +36,9 @@ export default function PaiementEnregistreScreen() {
       api.listUnits(),
       api.listProperties(),
     ]);
-    const parts = payments.filter((p) => ids.includes(p.id)).sort((a, b) => a.period.localeCompare(b.period));
+    const parts = payments
+      .filter((p) => ids.includes(p.id) && p.status === 'confirme')
+      .sort((a, b) => a.period.localeCompare(b.period));
     const lease = leases.find((l) => l.id === parts[0]?.leaseId);
     if (!lease) return undefined;
     const option = buildLeaseOption(lease, tenants, units, properties, payments, period, today);
@@ -58,15 +62,22 @@ export default function PaiementEnregistreScreen() {
       })),
     };
   }, [paymentIds]);
+  // Le paiement a pu être annulé depuis sa quittance.
+  useReloadOnFocus(reload);
   const [sharingId, setSharingId] = useState<string>();
 
-  // Ouvert par un lien direct, il n'y a rien dessous à révéler : on revient à l'Accueil.
-  const finish = () => (router.canDismiss() ? router.dismissAll() : router.replace('/'));
+  const finish = useClosePayment();
 
   if (!data) {
     return (
       <SafeAreaView style={styles.root} edges={['bottom']}>
+        <Stack.Screen options={{ title: 'Paiement' }} />
         <View style={styles.content}>
+          {!loading && (
+            <Text style={[typography.body, styles.center, styles.muted]}>
+              Ce paiement a été annulé ou est introuvable.
+            </Text>
+          )}
           <Button label="Terminer" variant="secondary" fullWidth onPress={finish} />
         </View>
       </SafeAreaView>
@@ -111,6 +122,7 @@ export default function PaiementEnregistreScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['bottom']}>
+      <Stack.Screen options={{ title: 'Paiement enregistré' }} />
       <ScrollView contentContainerStyle={styles.content}>
         <Card style={styles.card}>
           <View style={styles.check}>

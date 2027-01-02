@@ -57,8 +57,9 @@ export type PaymentMethod = 'wave' | 'orange_money' | 'especes' | 'virement';
 /**
  * `confirme` : encaissé et vérifié par le propriétaire.
  * `a_verifier` : déclaré par le locataire (Wave / Orange Money), en attente de confirmation.
+ * `annule` : saisi par erreur puis annulé ; gardé pour mémoire, il ne compte plus nulle part.
  */
-export type PaymentStatus = 'confirme' | 'a_verifier';
+export type PaymentStatus = 'confirme' | 'a_verifier' | 'annule';
 
 export interface Payment {
   id: ID;
@@ -69,10 +70,12 @@ export interface Payment {
   reference?: string; // référence de transaction Wave / OM
   status: PaymentStatus;
   paidAt: string;
+  /** Moment de l'enregistrement : le même pour tous les mois réglés d'un coup (voir `sameSettlement`). */
+  recordedAt?: string;
 }
 
 /** Règlement à enregistrer ; il sera réparti sur les mois dus. */
-export interface SettlementInput extends Omit<Payment, 'id' | 'period' | 'status'> {
+export interface SettlementInput extends Omit<Payment, 'id' | 'period' | 'status' | 'recordedAt'> {
   /** UUID choisi par l'écran et gardé d'un essai à l'autre : un même règlement n'est jamais compté deux fois. */
   requestId: ID;
 }

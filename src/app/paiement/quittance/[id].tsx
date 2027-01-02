@@ -6,10 +6,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card } from '@/components/ui';
 import { APP_NAME } from '@/constants/app';
 import * as api from '@/data/api';
-import { PAYMENT_METHOD_LABELS } from '@/domain/rent';
-import { whatsappUrl } from '@/features/argent/payment';
-import { buildReceiptViews, ofPeriod, receiptPlace, receiptText } from '@/features/argent/receipts';
+import { PAYMENT_METHOD_LABELS, sameSettlement } from '@/domain/rent';
+import { monthLabel, whatsappUrl } from '@/features/argent/payment';
+import { buildReceiptViews, cancellationText, ofPeriod, receiptPlace, receiptText } from '@/features/argent/receipts';
 import { shareReceiptPdf } from '@/features/argent/share-receipt';
+import { useClosePayment } from '@/features/argent/use-close-payment';
+import { refreshNotificationCount } from '@/features/notifications/use-notification-count';
+import { ConfirmAction } from '@/features/patrimoine/ConfirmAction';
 import { useData } from '@/hooks/use-data';
 import { colors, radius, spacing, typography } from '@/theme';
 import { formatDate, formatFCFA } from '@/utils/format';
@@ -19,7 +22,7 @@ export default function QuittanceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [sharing, setSharing] = useState(false);
 
-  const { data, loading } = useData(async () => {
+  const { data, loading, reload } = useData(async () => {
     const [receipts, payments, leases, tenants, units, properties, profile] = await Promise.all([
       api.listReceipts(),
       api.listPayments(),
@@ -30,11 +33,18 @@ export default function QuittanceScreen() {
       api.getProfile(),
     ]);
     const views = buildReceiptViews(receipts, payments, leases, tenants, units, properties);
-    return { view: views.find((v) => v.receipt.id === id), profile };
+    const view = views.find((v) => v.receipt.id === id);
+    // Un règlement de plusieurs mois s'annule en entier : c'est une seule somme reçue.
+    const ids = view ? sameSettlement(view.payment, payments).map((p) => p.id) : [];
+    const settlement = views
+      .filter((v) => ids.includes(v.payment.id))
+      .sort((a, b) => a.payment.period.localeCompare(b.payment.period));
+    return { view, settlement, profile };
   }, [id]);
 
-  // Ouverte par un lien direct, il n'y a rien dessous : on revient à l'Accueil.
-  const close = () => (router.canGoBack() ? router.back() : router.canDismiss() ? router.dismissAll() : router.replace('/'));
+  const closePayment = useClosePayment();
+  // Annulée, elle ferme tout : « Paiement enregistré », dessous, n'a plus de sens.
+  const close = () => (router.canGoBack() && !data?.view?.cancelled ? router.back() : closePayment());
 
   if (!data?.view) {
     return (
@@ -48,9 +58,10 @@ export default function QuittanceScreen() {
     );
   }
 
-  const { view, profile } = data;
+  const { view, settlement, profile } = data;
   const { receipt, payment, tenant, property } = view;
-  const text = receiptText(view);
+  const text = view.cancelled ? cancellationText(settlement) : receiptText(view);
+  const title = view.cancelled ? 'Quittance annulée' : view.partial ? 'Reçu d’acompte' : undefined;
 
   const sendWhatsApp = async () => {
     if (!tenant?.phone) return;
@@ -73,15 +84,27 @@ export default function QuittanceScreen() {
     }
   };
 
+  const cancel = async () => {
+    await api.cancelPayments(settlement.map((v) => v.payment.id));
+    reload();
+    refreshNotificationCount();
+  };
+
+  const total = settlement.reduce((sum, v) => sum + v.payment.amount, 0);
+  const cancelMessage =
+    settlement.length > 1
+      ? `Ce règlement de ${formatFCFA(total)} couvre ${settlement.length} mois : ${settlement
+          .map((v) => `${monthLabel(v.payment.period)} (${formatFCFA(v.payment.amount)})`)
+          .join(', ')}. Tout sera annulé : ces mois redeviennent dus et leurs quittances ne seront plus valables.`
+      : `Le paiement de ${formatFCFA(total)} sera annulé : la somme redevient due et cette quittance ne sera plus valable.`;
+
   return (
     <SafeAreaView style={styles.root} edges={['bottom']}>
-      <Stack.Screen options={{ title: view.partial ? 'Reçu d’acompte' : 'Quittance' }} />
+      <Stack.Screen options={{ title: title ?? 'Quittance' }} />
       <ScrollView contentContainerStyle={styles.content}>
         <Card style={styles.document}>
           {profile.logoUrl && <Image source={{ uri: profile.logoUrl }} style={styles.logo} resizeMode="contain" />}
-          <Text style={[typography.overline, styles.muted]}>
-            {view.partial ? 'Reçu d’acompte' : 'Quittance de loyer'}
-          </Text>
+          <Text style={[typography.overline, styles.muted]}>{title ?? 'Quittance de loyer'}</Text>
           <Text style={[typography.title, styles.text]}>{receipt.number}</Text>
           <Text style={[typography.caption, styles.muted]}>Émise le {formatDate(receipt.issuedAt, true)}</Text>
 
@@ -101,10 +124,16 @@ export default function QuittanceScreen() {
             <Text style={[typography.display, styles.text]}>{formatFCFA(payment.amount)}</Text>
           </View>
 
-          <Text style={[typography.bodyStrong, { color: view.remaining > 0 ? colors.late : colors.paid }]}>
-            {view.remaining > 0
-              ? `Reste dû sur ce mois : ${formatFCFA(view.remaining)}`
-              : 'Loyer du mois entièrement réglé'}
+          <Text
+            style={[
+              typography.bodyStrong,
+              { color: view.cancelled || view.remaining > 0 ? colors.late : colors.paid },
+            ]}>
+            {view.cancelled
+              ? 'Paiement annulé : ce document n’est plus valable'
+              : view.remaining > 0
+                ? `Reste dû sur ce mois : ${formatFCFA(view.remaining)}`
+                : 'Loyer du mois entièrement réglé'}
           </Text>
 
           {profile.signatureUrl && (
@@ -118,15 +147,24 @@ export default function QuittanceScreen() {
         </Card>
 
         <View style={styles.actions}>
+          {view.cancelled ? (
+            <Button
+              label="Saisir le bon paiement"
+              icon="add"
+              fullWidth
+              onPress={() => router.push({ pathname: '/paiement/nouveau', params: { leaseId: view.lease.id } })}
+            />
+          ) : (
+            <Button
+              label={sharing ? 'Préparation du PDF…' : 'Partager le PDF'}
+              icon="document-outline"
+              fullWidth
+              disabled={sharing}
+              onPress={sharePdf}
+            />
+          )}
           <Button
-            label={sharing ? 'Préparation du PDF…' : 'Partager le PDF'}
-            icon="document-outline"
-            fullWidth
-            disabled={sharing}
-            onPress={sharePdf}
-          />
-          <Button
-            label="Message WhatsApp"
+            label={view.cancelled ? 'Prévenir le locataire' : 'Message WhatsApp'}
             icon="logo-whatsapp"
             variant="secondary"
             fullWidth
@@ -134,6 +172,15 @@ export default function QuittanceScreen() {
             disabled={!tenant?.phone}
             onPress={sendWhatsApp}
           />
+          {!view.cancelled && (
+            <ConfirmAction
+              label="Annuler ce paiement"
+              message={cancelMessage}
+              confirmLabel="Oui, annuler"
+              dismissLabel="Garder"
+              onConfirm={cancel}
+            />
+          )}
           <Button label="Fermer" variant="secondary" fullWidth onPress={close} />
         </View>
       </ScrollView>
