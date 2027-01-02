@@ -25,10 +25,14 @@ export function ReceiptRow({ view, onPress }: { view: ReceiptView; onPress: () =
         </Text>
         <Text style={[typography.caption, styles.muted]}>
           {PAYMENT_METHOD_LABELS[view.payment.method]} · {formatDate(view.receipt.issuedAt)}
-          {view.partial ? ' · partiel' : ''}
+          {view.cancelled ? ' · annulée' : view.partial ? ' · partiel' : ''}
         </Text>
       </View>
-      <Text style={[typography.bodyStrong, { color: view.partial ? colors.toVerify : colors.paid }]}>
+      <Text
+        style={[
+          typography.bodyStrong,
+          view.cancelled ? styles.cancelled : { color: view.partial ? colors.toVerify : colors.paid },
+        ]}>
         {formatAmount(view.payment.amount)}
       </Text>
     </Pressable>
@@ -49,4 +53,5 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   title: { color: colors.text },
   muted: { color: colors.textMuted },
+  cancelled: { color: colors.textMuted, textDecorationLine: 'line-through' },
 });

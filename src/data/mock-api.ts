@@ -258,8 +258,9 @@ export async function recordLeasePayment({
 }: SettlementInput): Promise<{ payments: Payment[]; receipts: Receipt[] }> {
   const known = settlements.get(requestId);
   if (known) return delay(known);
+  const recordedAt = new Date().toISOString();
   const payments = allocate(input.leaseId, input.amount).map(({ period, amount }) => {
-    const payment: Payment = { ...input, id: newId('pay'), period, amount, status: 'confirme' };
+    const payment: Payment = { ...input, id: newId('pay'), period, amount, status: 'confirme', recordedAt };
     db.payments.push(payment);
     return payment;
   });
@@ -277,11 +278,26 @@ export async function confirmPayment(paymentId: ID): Promise<{ payments: Payment
   if (!declared || declared.status !== 'a_verifier') return delay({ payments: [], receipts: [] });
   // Retiré le temps de calculer l'imputation, pour qu'il ne compte pas déjà dans les mois dus.
   db.payments.splice(db.payments.indexOf(declared), 1);
+  const recordedAt = new Date().toISOString();
   const payments = allocate(declared.leaseId, declared.amount).map(({ period, amount }, i) => {
     // Le premier morceau garde l'identifiant de la déclaration.
-    const payment: Payment = { ...declared, id: i === 0 ? declared.id : newId('pay'), period, amount, status: 'confirme' };
+    const id = i === 0 ? declared.id : newId('pay');
+    const payment: Payment = { ...declared, id, period, amount, status: 'confirme', recordedAt };
     db.payments.push(payment);
     return payment;
   });
   return delay({ payments, receipts: payments.map(issueReceipt) });
+}
+
+/**
+ * Annule des paiements confirmés d'un même bail, tous ou aucun. Déjà annulés : sans effet.
+ * Ils restent visibles avec leur quittance, mais les mois redeviennent dus.
+ */
+export async function cancelPayments(paymentIds: ID[]): Promise<void> {
+  const found = db.payments.filter((p) => paymentIds.includes(p.id) && p.status !== 'a_verifier');
+  if (found.length === 0 || found.length !== new Set(paymentIds).size) throw new Error('Paiement introuvable.');
+  if (new Set(found.map((p) => p.leaseId)).size > 1) throw new Error('Ces paiements ne concernent pas le même bail.');
+  // Remplacés, pas modifiés : les écrans gardent les objets déjà lus.
+  for (const p of found) db.payments[db.payments.indexOf(p)] = { ...p, status: 'annule' };
+  return delay(undefined);
 }

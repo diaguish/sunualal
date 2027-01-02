@@ -61,4 +61,5 @@ export const {
   createExpense,
   recordLeasePayment,
   confirmPayment,
+  cancelPayments,
 } = source;

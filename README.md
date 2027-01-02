@@ -155,7 +155,9 @@ En mode Supabase :
   envoient un code par e-mail, à régler dans Supabase (voir « Comptes » dans `supabase/README.md`) ;
 - la date du jour est la vraie date du téléphone (et non octobre 2026 comme dans les données fictives) ;
 - **l'encaissement** (Saisir un paiement, Confirmer un paiement mobile money) passe par deux fonctions de la base :
-  il faut avoir exécuté `supabase/migrations/20261226000000_encaissements.sql`.
+  il faut avoir exécuté `supabase/migrations/20261226000000_encaissements.sql` ;
+- **annuler un paiement** (depuis sa quittance) : il faut avoir exécuté `supabase/migrations/20261228000001_annulation_paiement.sql`.
+  Le paiement passe à `annule` : il reste visible, mais seul `confirme` compte dans les montants.
 
 ## 7. Ce qui reste à décider ensemble
 

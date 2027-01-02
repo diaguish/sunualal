@@ -41,7 +41,7 @@ export interface ActivityItem {
 /** Les paiements du mois, du plus récent au plus ancien. */
 export function buildActivity(payments: Payment[], entries: TenantEntry[], period: string): ActivityItem[] {
   return payments
-    .filter((p) => p.period === period)
+    .filter((p) => p.period === period && p.status !== 'annule')
     .sort((a, b) => b.paidAt.localeCompare(a.paidAt))
     .slice(0, ACTIVITY_LIMIT)
     .flatMap((payment) => {

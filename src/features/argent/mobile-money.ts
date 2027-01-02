@@ -43,7 +43,7 @@ export function listMobileMoneyPayments(
   period: string,
 ): MobileMoneyPayment[] {
   return payments
-    .filter((p) => p.period === period && isMobileMoney(p))
+    .filter((p) => p.period === period && p.status !== 'annule' && isMobileMoney(p))
     .sort((a, b) => b.paidAt.localeCompare(a.paidAt))
     .map((payment) => ({ payment, option: options.find((o) => o.lease.id === payment.leaseId) }));
 }

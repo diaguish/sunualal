@@ -25,5 +25,6 @@ export const SAMPLE_RECEIPT: ReceiptView = {
   unit: { id: 'exemple', propertyId: 'exemple', label: 'A1', rent: 150_000 },
   property: { id: 'exemple', name: 'Résidence Exemple', type: 'immeuble', address: 'Mermoz, Dakar' },
   partial: false,
+  cancelled: false,
   remaining: 0,
 };
