@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, Button, Card, StatusBadge } from '@/components/ui';
+import { hasEndDate } from '@/domain/lease';
 import { colors, radius, spacing, typography } from '@/theme';
 import { formatDate, formatFCFA, formatPeriod } from '@/utils/format';
 
@@ -66,7 +67,7 @@ export function TenantCard({ entry, period, onCollect, onEdit }: TenantCardProps
         <Detail label="Loyer" value={formatFCFA(lease.rent)} />
         <Detail label="Échéance" value={`Le ${lease.dueDay} du mois`} />
         <Detail label="Dans le bien depuis" value={monthAndYear(lease.startDate)} />
-        <Detail label="Fin de bail" value={formatDate(lease.endDate, true)} />
+        <Detail label="Fin de bail" value={hasEndDate(lease) ? formatDate(lease.endDate, true) : 'Sans date de fin'} />
       </View>
 
       <View style={styles.month}>

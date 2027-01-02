@@ -1,3 +1,4 @@
+import { NO_END_DATE } from '@/domain/lease';
 import type { Lease, Tenant } from '@/types/models';
 
 /** Ce que l'utilisateur saisit, tel quel (tout en texte). */
@@ -11,7 +12,9 @@ export interface TenantFormValues {
   rent: string;
   dueDay: string;
   startDate: string; // « 14/10/2026 »
-  endDate: string;
+  /** Sans date de fin, le bail court jusqu'au départ du locataire. */
+  duration: 'sans_fin' | 'avec_fin';
+  endDate: string; // ignorée si `duration` vaut `sans_fin`
 }
 
 export type TenantFormErrors = Partial<Record<keyof TenantFormValues, string>>;
@@ -95,7 +98,7 @@ export function parseTenantForm(
   const startDate = inputToIso(values.startDate);
   if (!startDate) errors.startDate = 'Date attendue : JJ/MM/AAAA.';
 
-  const endDate = inputToIso(values.endDate);
+  const endDate = values.duration === 'sans_fin' ? NO_END_DATE : inputToIso(values.endDate);
   if (!endDate) errors.endDate = 'Date attendue : JJ/MM/AAAA.';
   else if (startDate && endDate <= startDate) errors.endDate = 'La fin doit être après le début.';
 

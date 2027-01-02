@@ -37,6 +37,11 @@ const MODES: { key: TenantFormValues['mode']; label: string }[] = [
   { key: 'existant', label: 'Déjà enregistré' },
 ];
 
+const DURATIONS: { key: TenantFormValues['duration']; label: string }[] = [
+  { key: 'sans_fin', label: 'Sans date de fin' },
+  { key: 'avec_fin', label: 'Avec une date de fin' },
+];
+
 /** Fenêtre « Ajouter un locataire » ou « Louer » un lot : locataire, lot loué et conditions du bail. */
 export function AddTenantForm({ visible, ...props }: AddTenantFormProps) {
   return (
@@ -59,6 +64,7 @@ function FormContent({ today, freeUnits, tenants, onClose, onSaved }: Omit<AddTe
     rent: lot ? String(lot.view.unit.rent || '') : '',
     dueDay: '5',
     startDate: isoToInput(today),
+    duration: 'sans_fin',
     endDate: isoToInput(defaultEndDate(today)),
   });
   const [errors, setErrors] = useState<TenantFormErrors>({});
@@ -198,6 +204,14 @@ function FormContent({ today, freeUnits, tenants, onClose, onSaved }: Omit<AddTe
             error={errors.dueDay}
           />
         </View>
+        <View style={styles.field}>
+          <Text style={[typography.caption, styles.label]}>Durée du bail</Text>
+          <ChoiceChips
+            options={DURATIONS}
+            value={values.duration}
+            onChange={(duration) => setValues((v) => ({ ...v, duration }))}
+          />
+        </View>
         <View style={styles.row}>
           <Field
             label="Début du bail"
@@ -207,14 +221,16 @@ function FormContent({ today, freeUnits, tenants, onClose, onSaved }: Omit<AddTe
             keyboardType="numbers-and-punctuation"
             error={errors.startDate}
           />
-          <Field
-            label="Fin du bail"
-            value={values.endDate}
-            onChangeText={set('endDate')}
-            placeholder="JJ/MM/AAAA"
-            keyboardType="numbers-and-punctuation"
-            error={errors.endDate}
-          />
+          {values.duration === 'avec_fin' && (
+            <Field
+              label="Fin du bail"
+              value={values.endDate}
+              onChangeText={set('endDate')}
+              placeholder="JJ/MM/AAAA"
+              keyboardType="numbers-and-punctuation"
+              error={errors.endDate}
+            />
+          )}
         </View>
 
         {saveError && <Text style={[typography.body, styles.error]}>{saveError}</Text>}
