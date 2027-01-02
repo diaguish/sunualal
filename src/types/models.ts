@@ -8,6 +8,8 @@
  *
  * Toute modification de ce fichier impacte les deux parties de l'app : en discuter avant.
  */
+import type { ReceiptColor } from '@/theme';
+
 
 export type ID = string;
 
@@ -106,7 +108,16 @@ export interface Profile {
   /** Adresse de l'image, à mettre dans `<Image>` ou dans le `<img>` d'un PDF. Valable une heure : ne pas la garder. */
   logoUrl?: string;
   signatureUrl?: string;
+  /** Coordonnées écrites en haut des quittances. */
+  address?: string;
+  phone?: string; // « +221 77 123 45 67 »
+  /** Modèle de quittance choisi ; absent = `classique`. */
+  receiptStyle?: ReceiptStyle;
+  /** Couleur des quittances ; absente = `vert`. */
+  receiptColor?: ReceiptColor;
 }
+
+export type ReceiptStyle = 'classique' | 'moderne' | 'sobre' | 'encadre';
 
 export type ProfileImage = 'logo' | 'signature';
 

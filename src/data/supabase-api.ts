@@ -46,7 +46,7 @@ function withoutNulls(row: Record<string, unknown>) {
 }
 
 const COLUMNS = {
-  profiles: 'fullName:full_name, waveNumber:wave_number, orangeMoneyNumber:orange_money_number, logo_path, signature_path',
+  profiles: 'fullName:full_name, waveNumber:wave_number, orangeMoneyNumber:orange_money_number, logo_path, signature_path, address, phone, receiptStyle:receipt_style, receiptColor:receipt_color',
   properties: 'id, name, type, address',
   units: 'id, propertyId:property_id, label, floor, description, rent',
   tenants: 'id, fullName:full_name, phone',
@@ -206,14 +206,16 @@ export async function getProfile(): Promise<Profile> {
   return { ...profile, logoUrl, signatureUrl };
 }
 
-/** Enregistre le nom et les numéros ; `undefined` efface un numéro. */
+/** Enregistre le nom, les numéros et les coordonnées ; `undefined` efface l'ancienne valeur. */
 export async function updateProfile(
-  input: Pick<Profile, 'fullName' | 'waveNumber' | 'orangeMoneyNumber'>,
+  input: Pick<Profile, 'fullName' | 'waveNumber' | 'orangeMoneyNumber' | 'address' | 'phone'>,
 ): Promise<Profile> {
   await saveProfile(await ownerId(), {
     full_name: input.fullName,
     wave_number: input.waveNumber ?? null,
     orange_money_number: input.orangeMoneyNumber ?? null,
+    address: input.address ?? null,
+    phone: input.phone ?? null,
   });
   return getProfile();
 }
@@ -235,6 +237,15 @@ export async function setProfileImage(image: ProfileImage, png: string | undefin
   await saveProfile(owner, { [column]: path });
   // L'ancienne image n'est supprimée qu'une fois la nouvelle enregistrée.
   if (previous) await images().remove([previous]);
+  return getProfile();
+}
+
+/** Choisit le modèle ou la couleur des quittances ; ce qui est absent ne change pas. */
+export async function setReceiptDesign(design: Pick<Profile, 'receiptStyle' | 'receiptColor'>): Promise<Profile> {
+  await saveProfile(await ownerId(), {
+    ...(design.receiptStyle && { receipt_style: design.receiptStyle }),
+    ...(design.receiptColor && { receipt_color: design.receiptColor }),
+  });
   return getProfile();
 }
 
